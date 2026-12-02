@@ -35,8 +35,13 @@ async function patchSite() {
 function dialogEnter() {
   storedSiteUserConfig.value = cloneDeep({
     valid: false,
+<<<<<<< ours
     ...(metadataStore.sites[props.siteId] ?? {}),
   });
+=======
+    ...metadataStore.sites[props.siteId],
+  };
+>>>>>>> theirs
 }
 </script>
 

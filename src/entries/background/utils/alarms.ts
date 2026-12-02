@@ -52,7 +52,7 @@ function autoFlushUserInfo(retryIndex: number = 0) {
       if (curDate.getHours() < afterHour || (curDate.getHours() === afterHour && curDate.getMinutes() < afterMinute)) {
         sendMessage("logger", {
           msg: `Auto-refreshing user information paused since current time is before the allowed refresh time.`,
-        }).catch();
+        }).catch(() => {});
         return;
       }
 
@@ -66,7 +66,7 @@ function autoFlushUserInfo(retryIndex: number = 0) {
         if (curDate.getTime() < nextFlushTime) {
           sendMessage("logger", {
             msg: `Auto-refreshing user information paused since refresh interval not reached.`,
-          }).catch();
+          }).catch(() => {});
           return;
         }
       }
@@ -74,7 +74,7 @@ function autoFlushUserInfo(retryIndex: number = 0) {
 
     sendMessage("logger", {
       msg: `Auto-refreshing user information at ${curDateFormat}${retryIndex > 0 ? `(Retry #${retryIndex})` : ""}`,
-    }).catch();
+    }).catch(() => {});
 
     let processedSiteCount = 0;
     const failFlushSites: TSiteID[] = [];
@@ -110,7 +110,7 @@ function autoFlushUserInfo(retryIndex: number = 0) {
     sendMessage("logger", {
       msg: `Auto-refreshing user information finished, ${processedSiteCount} sites processed, ${failFlushSites.length} failed.`,
       data: { failFlushSites },
-    }).catch();
+    }).catch(() => {});
 
     // 将刷新时间存入 metadataStore
     metadataStore = (await extStorage.getItem("metadata"))!;
@@ -121,7 +121,7 @@ function autoFlushUserInfo(retryIndex: number = 0) {
     if (failFlushSites.length > 0 && retryIndex < retryMax) {
       sendMessage("logger", {
         msg: `Retrying auto-refresh for ${failFlushSites.length} failed sites in ${retryInterval} minutes (Retry #${retryIndex + 1})`,
-      }).catch();
+      }).catch(() => {});
       await jobs.scheduleJob({
         id: EJobType.FlushUserInfo + "-Retry-" + retryIndex,
         type: "once",
@@ -141,8 +141,62 @@ jobs.scheduleJob({
   execute: autoFlushUserInfo(),
 });
 
+<<<<<<< ours
 // 自动备份：检查与执行逻辑见 ./autoBackup.ts，
 // Safari 移植版还会在选项页运行时里驱动同一份逻辑（见 options/safariRuntime.ts）
+=======
+/**
+ * 自动备份：检查所有已启用且设置了备份间隔的备份服务器，在满足条件时触发备份
+ */
+function autoBackup() {
+  return async () => {
+    await setupOffscreenDocument();
+
+    const metadataStore = (await extStorage.getItem("metadata")) as IMetadataPiniaStorageSchema | undefined;
+    if (!metadataStore?.backupServers) {
+      return;
+    }
+
+    const now = Date.now();
+
+    for (const [serverId, serverConfig] of Object.entries(metadataStore.backupServers)) {
+      // 仅处理已启用且有备份间隔的服务器
+      if (!serverConfig.enabled || !serverConfig.backupInterval || serverConfig.backupInterval <= 0) {
+        continue;
+      }
+
+      const intervalMs = serverConfig.backupInterval * 60 * 60 * 1000;
+      const lastBackup = serverConfig.lastBackupAt ?? 0;
+
+      if (now - lastBackup >= intervalMs) {
+        sendMessage("logger", {
+          msg: `Auto-backup triggered for [${serverConfig.name}] (interval: ${serverConfig.backupInterval}h)`,
+        }).catch(() => {});
+
+        try {
+          const backupFields = serverConfig.backupFields ?? [];
+          const ok = await sendMessage("exportBackupData", {
+            backupServerId: serverId,
+            backupFields,
+          });
+
+          if (!ok) {
+            sendMessage("logger", {
+              msg: `Auto-backup failed for [${serverConfig.name}] (returned false)`,
+            }).catch(() => {});
+          }
+        } catch (e) {
+          const errMsg = e instanceof Error ? e.message : String(e);
+          sendMessage("logger", {
+            msg: `Auto-backup failed for [${serverConfig.name}]: ${errMsg}`,
+          }).catch(() => {});
+        }
+      }
+    }
+  };
+}
+
+>>>>>>> theirs
 // noinspection JSIgnoredPromiseFromCall
 scheduleAutoBackup();
 
@@ -159,7 +213,7 @@ onMessage("reDownloadTorrent", async ({ data }) => {
   if (data.leftInterval < 30 * 1000) {
     await sleep(data.leftInterval);
     doReDownloadTorrent(data)().catch(() => {
-      sendMessage("setDownloadHistoryStatus", { downloadId: data.downloadId, status: "failed" }).catch();
+      sendMessage("setDownloadHistoryStatus", { downloadId: data.downloadId, status: "failed" }).catch(() => {});
     });
   } else {
     jobs
@@ -170,7 +224,7 @@ onMessage("reDownloadTorrent", async ({ data }) => {
         execute: doReDownloadTorrent(data),
       })
       .catch(() => {
-        sendMessage("setDownloadHistoryStatus", { downloadId: data.downloadId, status: "failed" }).catch();
+        sendMessage("setDownloadHistoryStatus", { downloadId: data.downloadId, status: "failed" }).catch(() => {});
       });
   }
 });

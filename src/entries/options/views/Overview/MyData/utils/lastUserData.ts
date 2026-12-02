@@ -102,7 +102,8 @@ export function flushSiteLastUserInfo(sites: TSiteID[]) {
       })
       .finally(() => {
         runtimeStore.userInfo.flushPlan[site] = false;
-      });
+      })
+      .catch(() => {});
   }
 }
 
