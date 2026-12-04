@@ -2,11 +2,15 @@
 //
 // 此入口应保持轻量（仅做"当前页面是否需要挂载"的判断），
 // 重资源（Vue/Vuetify/站点包）都在多页构建的 assets/cs-app.js 中按需加载；
-// social 匹配判断经消息由 offscreen 代查，避免把 social 包打进引导（见 issue #1467）。
+// 「该页面属于哪类、是否注入」由 SW 侧的 matchContentScriptPage 一条消息统一裁决
+// （社交站点的正则匹配仍在 offscreen，避免把 social 包打进引导，见 issue #1467）。
 
 import { sendMessage } from "@/messages.ts";
+<<<<<<< ours
 import type { ISafariTabRequest, ISafariTabResponse } from "@/messages.ts";
 import type { IConfigPiniaStorageSchema } from "@/shared/types/storages/config.ts";
+=======
+>>>>>>> theirs
 
 async function loadApp(props: Parameters<(typeof import("./app/init.ts"))["mountApp"]>[1]) {
   // 运行时从扩展包内加载多页构建产出的 ESM 入口（assets/cs-app.js，固定文件名），
@@ -19,6 +23,7 @@ async function loadApp(props: Parameters<(typeof import("./app/init.ts"))["mount
   console.debug("[PTD] app mounted");
 }
 
+<<<<<<< ours
 <<<<<<< ours
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "ptd:safari-tab-probe") {
@@ -104,11 +109,21 @@ sendMessage("getExtStorage", "config")
             console.debug(`[PTD] Content script is disabled for site: ${siteMatch.siteId}`);
             return; // 允许排除站点，且该站点配置里禁用了 contentScript
           }
-
-          console.debug(`[PTD] host found for site: ${siteMatch.siteId}, loading app...`);
-          await loadApp({ siteId: siteMatch.siteId });
-        })
-        .catch(() => {});
+=======
+sendMessage("matchContentScriptPage", window.location.href)
+  .then(async (match) => {
+    if (!match) {
+      return; // 当前页面不需要注入（全局关闭 / 未命中所属站点 / 用户单独关闭了该页面类型）
     }
+>>>>>>> theirs
+
+    if (match.type === "social") {
+      console.debug(`[PTD] Social site detected: ${match.socialSite}, loading app...`);
+      await loadApp({ socialSite: match.socialSite });
+      return;
+    }
+
+    console.debug(`[PTD] host found for site: ${match.siteId}, loading app...`);
+    await loadApp({ siteId: match.siteId });
   })
   .catch(() => {});
