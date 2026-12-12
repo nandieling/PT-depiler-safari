@@ -11,7 +11,7 @@ import { useConfigStore } from "@/options/stores/config.ts";
 import { useMetadataStore } from "@/options/stores/metadata.ts";
 import { useRuntimeStore } from "@/options/stores/runtime.ts";
 import { useTableCustomFilter } from "@/options/directives/useAdvanceFilter.ts";
-import { useTableActionColumn } from "@/options/directives/useTableActionColumn.ts";
+import { useTableColumnFit } from "@/options/directives/useTableColumnFit.ts";
 
 import AddDialog from "./AddDialog.vue";
 import EditDialog from "./EditDialog.vue";
@@ -30,6 +30,16 @@ const { t } = useI18n();
 const configStore = useConfigStore();
 const runtimeStore = useRuntimeStore();
 const metadataStore = useMetadataStore();
+
+/**
+ * 「获取个人信息」开关旁常驻问号图标的提示文案。
+ */
+function userInfoSwitchHint(item: ISiteTableItem): string {
+  if (item.metadata.isDead) return t("SetSite.common.siteDead");
+  if (item.userConfig.isOffline) return t("SetSite.common.siteOffline");
+  if (!item.metadata.hasUserInfo) return t("SetSite.common.noUserInfo");
+  return t("SetSite.common.allowQueryUserInfoHint");
+}
 
 const showAddDialog = ref<boolean>(false);
 const showEditDialog = ref<boolean>(false);
@@ -66,10 +76,7 @@ const tableHeader = computed(() => {
     });
   }
 
-  return useTableActionColumn([
-    ...baseHeaders,
-    { title: t("common.action"), key: "action", sortable: false },
-  ] as DataTableHeader[]);
+  return [...baseHeaders, { title: t("common.action"), key: "action", sortable: false }] as DataTableHeader[];
 });
 
 const booleanUserConfigKeywords = ["isOffline", "allowSearch", "allowQueryUserInfo"];
@@ -87,9 +94,7 @@ const {
     keywords: ["id", ...booleanUserConfigKeywords.map((x) => `userConfig.${x}`), "userConfig.groups"],
   },
   titleFields: ["metadata.name", "metadata.urls", "userConfig.merge.name", "userConfig.url"],
-  format: {
-    ...Object.fromEntries(booleanUserConfigKeywords.map((x) => [`userConfig.${x}`, "boolean"])),
-  },
+  format: Object.fromEntries(booleanUserConfigKeywords.map((x) => [`userConfig.${x}`, "boolean"])),
 });
 
 const tableSelected = ref<TSiteID[]>([]);
@@ -183,6 +188,8 @@ function sortIndexLongPressBinding(siteId: TSiteID, position: "up" | "down"): [(
     },
   ];
 }
+
+const { tableRef: fitTableRef, fittedHeaders, tableClass: fitTableClass } = useTableColumnFit(tableHeader);
 </script>
 
 <template>
@@ -286,8 +293,10 @@ function sortIndexLongPressBinding(siteId: TSiteID, position: "up" | "down"): [(
     </v-card-title>
 
     <v-data-table
+      ref="fitTableRef"
+      :class="fitTableClass"
       v-model="tableSelected"
-      :headers="tableHeader"
+      :headers="fittedHeaders"
       :items="allAddedSiteInfo"
       :items-per-page="configStore.tableBehavior.SetSite.itemsPerPage"
       :custom-filter="tableFilterFn"
@@ -366,14 +375,22 @@ function sortIndexLongPressBinding(siteId: TSiteID, position: "up" | "down"): [(
         />
       </template>
       <template #item.userConfig.allowQueryUserInfo="{ item }">
-        <v-switch
-          v-model="item.userConfig.allowQueryUserInfo"
-          :disabled="item.metadata.isDead || item.userConfig.isOffline || !item.metadata.hasUserInfo"
-          class="table-switch-btn"
-          color="success"
-          hide-details
-          @update:model-value="(v) => metadataStore.simplePatch('sites', item.id, 'allowQueryUserInfo', v as boolean)"
-        />
+        <div class="d-inline-flex align-center justify-center">
+          <v-switch
+            :model-value="item.metadata.hasUserInfo ? item.userConfig.allowQueryUserInfo : false"
+            :disabled="item.metadata.isDead || item.userConfig.isOffline || !item.metadata.hasUserInfo"
+            class="table-switch-btn"
+            color="success"
+            hide-details
+            @update:model-value="(v) => metadataStore.simplePatch('sites', item.id, 'allowQueryUserInfo', v as boolean)"
+          />
+          <!-- 常驻小问号：禁用态的 v-switch 不触发鼠标事件（同 SetDownloader 的删除按钮），所以提示挂在图标上 -->
+          <v-tooltip :text="userInfoSwitchHint(item)" location="top" max-width="400">
+            <template #activator="{ props: tooltipProps }">
+              <v-icon v-bind="tooltipProps" color="info" icon="mdi-help-circle" size="14" />
+            </template>
+          </v-tooltip>
+        </div>
       </template>
       <template #item.userConfig.allowContentScript="{ item }">
         <v-switch

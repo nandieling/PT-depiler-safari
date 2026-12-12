@@ -1,10 +1,11 @@
 import PQueue from "p-queue";
 import { format } from "date-fns";
 import { isEmpty, unset } from "es-toolkit/compat";
+import { pickBy, toMerged } from "es-toolkit";
 import type { IUserInfo } from "@ptd/site";
 import { EResultParseStatus } from "@ptd/site";
 
-import { onMessage, sendMessage } from "@/messages.ts";
+import { onMessage, sendMessage, USER_INFO_QUEUE_CANCELLED } from "@/messages.ts";
 import type { IMetadataPiniaStorageSchema, IConfigPiniaStorageSchema, TUserInfoStorageSchema } from "@/shared/types.ts";
 
 import { logger } from "./logger.ts";
@@ -13,7 +14,7 @@ import { getSiteInstance } from "./site.ts";
 const flushQueue = new PQueue({ concurrency: 1 }); // 默认设置为 1，避免并发搜索
 const setSiteLastUserInfoQueue = new PQueue({ concurrency: 1 }); // 专门用于 setSiteLastUserInfo 的队列
 
-flushQueue.on("active", async () => {
+flushQueue.addEventListener("active", async () => {
   const configStoreRaw = (await sendMessage("getExtStorage", "config")) as IConfigPiniaStorageSchema;
   // Safari user-info requests are relayed through content scripts. Existing
   // installations may still have the upstream default of 5 persisted, which
@@ -29,10 +30,46 @@ flushQueue.on("active", async () => {
 });
 
 onMessage("cancelUserInfoQueue", () => {
+  // p-queue 10 起 clear() 会以 AbortError 结束被移除的排队任务，由 getSiteUserInfoResult 归一化后抛给调用方
   flushQueue.clear();
 });
 
+/**
+ * p-queue 10 起 `clear()`（用户取消刷新）会以 AbortError 结束被移除的排队任务。
+ * AbortError 是 DOMException，跨 `sendMessage` 边界序列化后无法可靠识别，
+ * 这里统一归一化成稳定的错误信息，调用方用 `isUserInfoQueueCancelledError()` 判定。
+ */
+function normalizeUserInfoQueueCancellation<T>(task: Promise<T>): Promise<T> {
+  return task.catch((error: unknown) => {
+    if ((error as Error | undefined)?.name === "AbortError") {
+      throw new Error(USER_INFO_QUEUE_CANCELLED);
+    }
+    throw error;
+  });
+}
+
+/**
+ * 从 userInfo 历史存储中取某站点最近一次「成功」抓取的用户信息。
+ * 该存储仅在成功时写入（PTPP 导入的除外，故仍按 status 过滤），天然是最近成功快照。
+ */
+async function getLastSuccessUserInfo(siteId: string): Promise<IUserInfo | undefined> {
+  const userInfoStore = ((await sendMessage("getExtStorage", "userInfo")) ?? {}) as TUserInfoStorageSchema;
+  const userInfoSite = userInfoStore?.[siteId] ?? {};
+
+  let maxDate = null;
+  for (const date in userInfoSite) {
+    if (
+      userInfoSite[date].status === EResultParseStatus.success && // 如果是 PTPP 导入，可能存在 status 为 unknownError 的情况
+      (!maxDate || new Date(date) > new Date(maxDate))
+    ) {
+      maxDate = date;
+    }
+  }
+  return maxDate ? userInfoSite[maxDate] : undefined;
+}
+
 export async function getSiteUserInfoResult(siteId: string) {
+<<<<<<< ours
   try {
     return (await flushQueue.add(async () => {
       logger({ msg: `getSiteUserInfoResult for ${siteId}` });
@@ -50,6 +87,21 @@ export async function getSiteUserInfoResult(siteId: string) {
           logger({ msg: `Failed to extend cookies for site ${siteId}`, level: "debug" });
         }
       }
+=======
+  const task = flushQueue.add(async () => {
+    logger({ msg: `getSiteUserInfoResult for ${siteId}` });
+
+    // 获取站点实例和配置信息
+    const site = await getSiteInstance<"private">(siteId);
+
+    // 尝试延长cookies
+    try {
+      await sendMessage("checkAndExtendCookies", site.url);
+    } catch {
+      // 静默处理错误，不影响用户信息获取流程
+      logger({ msg: `Failed to extend cookies for site ${siteId}`, level: "debug" });
+    }
+>>>>>>> theirs
 
       // 获取历史信息
       const metadataStoreRaw = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
@@ -62,6 +114,7 @@ export async function getSiteUserInfoResult(siteId: string) {
         lastUserInfo = {} as IUserInfo;
       }
 
+<<<<<<< ours
       let userInfo = lastUserInfo;
       if (site.allowQueryUserInfo) {
         // 调用站点实例获取用户信息
@@ -86,6 +139,7 @@ export async function getSiteUserInfoResult(siteId: string) {
         }
       }
 
+<<<<<<< ours
       await setSiteLastUserInfo(userInfo);
       return userInfo!;
     }))!;
@@ -105,6 +159,42 @@ export async function getSiteUserInfoResult(siteId: string) {
     await setSiteLastUserInfo(failedUserInfo).catch(() => undefined);
     return failedUserInfo;
   }
+=======
+    await setSiteLastUserInfo(userInfo);
+    return userInfo!;
+=======
+    // 获取历史信息
+    const metadataStoreRaw = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
+    const configStoreRaw = (await sendMessage("getExtStorage", "config")) as IConfigPiniaStorageSchema;
+    const rawLastUserInfo = metadataStoreRaw?.lastUserInfo?.[siteId as string];
+    let userInfo: Partial<IUserInfo> = rawLastUserInfo?.status === EResultParseStatus.success ? rawLastUserInfo : {};
+
+    if (site.allowQueryUserInfo) {
+      // 仅在真正发起查询时，按 alwaysPickLastUserInfo 决定是否传入上次成功数据供 pickLast 复用
+      const lastUserInfo = (configStoreRaw.userInfo.alwaysPickLastUserInfo ?? true) ? userInfo : {};
+      userInfo = await site.getUserInfoResult(lastUserInfo);
+    } else if (site.metadata.type === "private" && !site.isOnline && isEmpty(userInfo)) {
+      // 如果 private 站点不允许查询用户信息，则尝试从 userInfo 中获取最近一次的用户信息（回退），以避免 metadata.lastUserInfo 为 undefined 的情况
+      userInfo = (await getLastSuccessUserInfo(siteId)) ?? {};
+    }
+
+    if (isEmpty(userInfo)) {
+      userInfo = {
+        site: siteId,
+        status: EResultParseStatus.passParse,
+        updateAt: +new Date(),
+      };
+    } else if (!userInfo.site) {
+      userInfo = { ...userInfo, site: siteId };
+    }
+
+    await setSiteLastUserInfo(userInfo as IUserInfo);
+    return userInfo as IUserInfo;
+>>>>>>> theirs
+  });
+
+  return (await normalizeUserInfoQueueCancellation(task))!;
+>>>>>>> theirs
 }
 
 onMessage("getSiteUserInfoResult", async ({ data: siteId }) => await getSiteUserInfoResult(siteId));
@@ -116,6 +206,29 @@ export async function setSiteLastUserInfo(userData: IUserInfo) {
 
     // 存储用户信息到 metadata 中（ pinia/webExtPersistence 会自动同步该部分信息 ）
     const metadataStore = ((await sendMessage("getExtStorage", "metadata")) ?? {}) as IMetadataPiniaStorageSchema;
+
+    /**
+     * 刷新失败（CF 拦截、需要登录、解析错误等）时，保留最近一次成功刷新的数值字段（上传量、下载量、魔力值等），
+     * 仅用错误对象中「有值」的字段（status/updateAt 及部分解析成功的新鲜字段）覆盖，
+     * 避免临时性错误导致 MyData 表格数值消失。历史存储（userInfo）仍只在成功时写入，不受影响。
+     * 与既有流程有差异，需在设置中显式开启（默认关闭）。原始存储未经默认值合并，旧配置需兜底为 false。
+     * refs: https://github.com/pt-plugins/PT-depiler/issues/769
+     */
+    if (userData.status !== EResultParseStatus.success) {
+      const configStoreRaw = ((await sendMessage("getExtStorage", "config")) ?? {}) as IConfigPiniaStorageSchema;
+      if (configStoreRaw.userInfo?.keepLastUserInfoOnFailure === true) {
+        // 仅保留「有值」的字段参与覆盖：半解析出的 null / "" 不应当清掉旧数值
+        //（判定语义同 AbstractPrivateSite 的 hasUserInfoValue，该函数未导出，这里内联同款实现）
+        const fresh = pickBy(userData, (value) => value != null && (typeof value !== "string" || value.trim() !== ""));
+        // 合并基准取 userInfo 历史存储里最近一次成功记录，而不是 metadata.lastUserInfo（后者可能已是失败合并体），
+        // 连续失败时也能保住数值
+        const lastSuccess = await getLastSuccessUserInfo(site);
+        if (lastSuccess) {
+          userData = toMerged(lastSuccess, fresh) as IUserInfo;
+        }
+      }
+    }
+
     (metadataStore as IMetadataPiniaStorageSchema).lastUserInfo ??= {};
     (metadataStore as IMetadataPiniaStorageSchema).lastUserInfo[site] = userData;
     await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });

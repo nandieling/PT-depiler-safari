@@ -26,11 +26,19 @@ const runtimeStore = useRuntimeStore();
 const appendMenu = computed<Array<{ title: string; icon: string; [str: string]: any }>>(() => [
   { title: t("layout.header.home"), icon: "mdi-home", href: REPO_URL },
   { title: t("layout.header.wiki"), icon: "mdi-help-circle", href: `${REPO_URL}/wiki` },
-  { title: "Ask AI", icon: "mdi-chat-question", href: `https://deepwiki.com/pt-plugins/PT-depiler` },
 ]);
 
-const searchKey = ref<string>("");
+// 初值用 null 而不是空串：VCombobox 会把 `""` 包成 `[""]` 并视为 dirty，
+// 从而隐藏 placeholder，小屏幕下顶栏就只剩一个看不见输入框的空白区域。
+const searchKey = ref<string | null>(null);
 const searchPlanKey = ref<string>("default");
+
+// 当前搜索方案的显示名：小屏幕下按钮只显示图标，名称放进 title 提示
+const searchPlanLabel = computed(() =>
+  searchPlanKey.value === "default"
+    ? t("layout.header.searchPlan.default")
+    : metadataStore.getSearchSolutionName(searchPlanKey.value),
+);
 
 const searchPlans = computed(() =>
   metadataStore.getSearchSolutions
@@ -120,11 +128,10 @@ function updateNavBarOpenStatus() {
     <v-combobox
       v-model="searchKey"
       :placeholder="t('layout.header.searchTip')"
-      class="ptd-search-input pl-2"
+      class="ptd-search-input"
       clearable
       enterkeyhint="search"
       hide-details
-      style="width: 300px"
       type="search"
       @keyup.enter="startSearchEntity"
     >
@@ -140,22 +147,27 @@ function updateNavBarOpenStatus() {
 
       <template #append-inner>
         <RecommendationMenu
-          v-if="configStore.searchEntity.showHotRecommendations"
+          v-if="configStore.searchEntity.showHotRecommendations && !display.xs.value"
           :disabled="runtimeStore.search.isSearching"
           @search="searchRecommendation"
         />
       </template>
 
       <template #prepend-inner>
-        <!-- 搜索方案选择框 -->
+        <!-- 搜索方案选择框：小屏幕下收成图标按钮，避免挤占输入框 -->
         <v-menu>
           <template v-slot:activator="{ props }">
-            <v-btn v-bind="props" color="primary">
-              {{
-                searchPlanKey == "default"
-                  ? t("layout.header.searchPlan.default")
-                  : metadataStore.getSearchSolutionName(searchPlanKey)
-              }}
+            <v-btn
+              v-bind="props"
+              color="primary"
+              :icon="display.xs.value"
+              :size="display.xs.value ? 'small' : 'default'"
+              :title="searchPlanLabel"
+            >
+              <template v-if="display.xs.value">
+                <v-icon icon="mdi-tune-variant" />
+              </template>
+              <template v-else>{{ searchPlanLabel }}</template>
             </v-btn>
           </template>
           <v-list>
@@ -215,12 +227,7 @@ function updateNavBarOpenStatus() {
             <v-divider />
 
             <!-- 用户自定义的搜索方案列表 -->
-            <v-list-item
-              v-for="(item, index) in searchPlans"
-              :key="index"
-              :value="index"
-              @click="() => (searchPlanKey = item.id)"
-            >
+            <v-list-item v-for="item in searchPlans" :key="item.id" @click="() => (searchPlanKey = item.id)">
               <v-list-item-title>{{ metadataStore.getSearchSolutionName(item.id) }}</v-list-item-title>
             </v-list-item>
           </v-list>
@@ -283,5 +290,24 @@ function updateNavBarOpenStatus() {
 
 .ptd-search-input:deep(.v-input__append) {
   padding-top: 4px;
+}
+
+/* 桌面端：以 300px 为基准宽度，随顶栏剩余空间伸缩（Vuetify 的 .v-input 默认就是 flex: 1 1 auto）。
+ * #1754 合并时这里写成了 flex: 0 1 300px + max-width: 300px，宽屏下搜索框被钉死在 300px，
+ * 扣掉左侧搜索方案按钮、热门推荐和搜索按钮后，真正能输入文字的宽度只剩一百来像素。
+ * 上限 640px，避免超宽屏下拉成一条过长的输入框。 */
+.ptd-search-input {
+  max-width: 640px;
+  flex: 1 1 300px;
+}
+
+/* 小屏幕（手机 / 竖屏平板）：占满剩余空间，避免与标题、右侧按钮共同溢出顶栏。 */
+@media (max-width: 839.98px) {
+  .ptd-search-input {
+    max-width: 400px;
+    min-width: 0;
+    flex: 1 1 auto;
+    margin-inline: 8px;
+  }
 }
 </style>

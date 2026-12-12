@@ -1,4 +1,4 @@
-import type { TSchemaMetadata, ISiteMetadata } from "../types.ts";
+import type { TSchemaMetadata } from "../types.ts";
 import { definedFilters } from "../utils.ts";
 import PrivateSite from "./AbstractPrivateSite.ts";
 
@@ -107,12 +107,6 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
           },
           seeding: { selector: "img[title='seeders'] + span:first" },
           levelName: { selector: "td.rowhead:contains('Class') + td" },
-          bonus: {
-            text: "N/A",
-          },
-          bonusPerHour: {
-            text: "N/A",
-          },
           seedingSize: {
             selector: "div#kd1 > table.details > tbody",
             elementProcess: (el?: HTMLElement) => {

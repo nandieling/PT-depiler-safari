@@ -7,11 +7,14 @@ import { usePreferredDark } from "@vueuse/core";
 
 import type { IConfigPiniaStorageSchema, supportThemeType } from "@/shared/types.ts";
 
+// oxlint-disable-next-line import/no-cycle — Pinia 跨 store getter 是官方推荐用法，实际访问发生在调用期，静态成环但运行时安全
 import { useMetadataStore } from "./metadata.ts";
 
 const deprecatedConfigKeys = [
   "myDataTableControl.tableFontSize", // v0.0.4.961 废弃
   "myDataTableControl.joinTimeWeekOnly", // 已废弃，使用 joinTimeFormat 替代
+  "myDataTableControl.limitLevelNameTdWidth", // 已废弃，由 tableColumnFit 替代
+  "searchEntifyControl.limitTorrentTitleTdWidth", // 已废弃，由 tableColumnFit 替代
 ];
 
 export const defaultTimelineBackgroundColor = "#455A64";
@@ -52,6 +55,20 @@ export const useConfigStore = defineStore("config", {
         }
       }
 
+      // 优惠信息展示形式只允许 tags / factor / both（防止旧版本/手工改动写入非法值）
+      const promotionDisplay = state.searchEntifyControl?.promotionDisplay;
+      if (promotionDisplay !== undefined && !["tags", "factor", "both", "none"].includes(promotionDisplay)) {
+        state.searchEntifyControl.promotionDisplay = "tags";
+        needsSave = true;
+      }
+
+      // 标题显示方式只允许 end / middle / scroll（防止旧版本/手工改动写入非法值）
+      const titleDisplayMode = state.searchEntifyControl?.titleDisplayMode;
+      if (titleDisplayMode !== undefined && !["end", "middle", "scroll"].includes(titleDisplayMode)) {
+        state.searchEntifyControl.titleDisplayMode = "end";
+        needsSave = true;
+      }
+
       if (needsSave) {
         context.store.$save();
       }
@@ -71,6 +88,7 @@ export const useConfigStore = defineStore("config", {
     enableTableMultiSort: false,
     tableActionColumnPosition: "end",
     tableActionColumnFixed: false,
+    tableColumnFit: true,
 
     contextMenus: {
       enabled: true,
@@ -82,6 +100,7 @@ export const useConfigStore = defineStore("config", {
     contentScript: {
       enabled: true,
       enabledAtSocialSite: true,
+      disabledSocialSites: [],
       allowExceptionSites: false,
 
       position: { x: 0, y: 0 },
@@ -185,7 +204,6 @@ export const useConfigStore = defineStore("config", {
       showUnreadMessage: true,
       showUserName: true,
       normalizeLevelName: true,
-      limitLevelNameTdWidth: true,
       showLevelRequirement: true,
       onlyShowUserLevelRequirement: true,
       showNextLevelInTable: false,
@@ -253,11 +271,13 @@ export const useConfigStore = defineStore("config", {
     searchEntifyControl: {
       showSiteName: true,
       showTorrentTag: true,
+      promotionDisplay: "tags",
       showTorrentSubtitle: true,
+      showTorrentCover: false,
+      titleDisplayMode: "end",
       showSocialInformation: true,
       socialInformationSearchOnNewTab: true,
       uploadAtFormatAsAlive: false,
-      limitTorrentTitleTdWidth: true,
       highlightSameSizeTorrent: false,
       maxTagCountBeforeGroup: 0,
       hiddenTagNames: [],
@@ -277,6 +297,7 @@ export const useConfigStore = defineStore("config", {
         },
       },
       alwaysPickLastUserInfo: true,
+      keepLastUserInfoOnFailure: false,
       showDeadSiteInOverview: false,
       showPassedSiteInOverview: false,
     },
@@ -304,6 +325,8 @@ export const useConfigStore = defineStore("config", {
 
       quickSiteFilter: true,
       showHotRecommendations: true,
+
+      reuseSearchTab: false, // 外部触发搜索时复用搜索结果标签页，默认关闭
     },
 
     mediaServerEntity: {
@@ -359,7 +382,7 @@ export const useConfigStore = defineStore("config", {
       }
     },
 
-    getUserNames(state) {
+    getUserNames(_state) {
       const metadataStore = useMetadataStore();
 
       const userNames = {

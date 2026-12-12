@@ -33,7 +33,8 @@ onMessage("getAllCookies", async ({ data }) => {
 });
 
 onMessage("getCookie", async ({ data: detail }) => {
-  return await chrome.cookies.get(detail);
+  // chrome.cookies.get 在未找到 Cookie 时可能返回 undefined（@types/chrome >= 0.3.7），统一归一为 null
+  return (await chrome.cookies.get(detail)) ?? null;
 });
 
 /**
@@ -77,7 +78,7 @@ export async function setCookie(cookie: chrome.cookies.SetDetails, force: boolea
   } else {
     // 尝试获取当前站点已存在的Cookie
     const exist_cookie = await chrome.cookies.get({ url: new_cookie.url, name: new_cookie.name! });
-    if (exist_cookie === null) {
+    if (exist_cookie == null) {
       // 如果当前站点没有这个Cookies，则允许设置
       allowSet = true;
     } else if ((exist_cookie.expirationDate ?? 0) < now) {
@@ -89,11 +90,11 @@ export async function setCookie(cookie: chrome.cookies.SetDetails, force: boolea
   if (allowSet) {
     try {
       await chrome.cookies.set(new_cookie);
-    } catch (error) {
+    } catch {
       sendMessage("logger", {
         msg: `Failed to set cookie ${cookie.name} for url ${new_cookie.url}`,
         level: "error",
-      }).catch();
+      }).catch(() => {});
     }
   }
 }
@@ -167,14 +168,16 @@ export async function checkAndExtendCookies(url: string) {
           // 使用force=true强制设置cookie，即使原cookie未过期
           await setCookie(cookieDetails, true);
         }
-      } catch (error) {
+      } catch {
         // 静默处理单个cookie的错误，继续处理其他cookies
-        sendMessage("logger", { msg: `Failed to extend cookie ${cookie.name} for url ${url}`, level: "debug" }).catch();
+        sendMessage("logger", { msg: `Failed to extend cookie ${cookie.name} for url ${url}`, level: "debug" }).catch(
+          () => {},
+        );
       }
     }
-  } catch (error) {
+  } catch {
     // 静默处理整体错误，不影响调用方
-    sendMessage("logger", { msg: `Failed to check and extend cookies for url ${url}`, level: "debug" }).catch();
+    sendMessage("logger", { msg: `Failed to check and extend cookies for url ${url}`, level: "debug" }).catch(() => {});
   }
 }
 

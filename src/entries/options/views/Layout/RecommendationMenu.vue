@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import PQueue from "p-queue";
 import { useI18n } from "vue-i18n";
+import { useDisplay } from "vuetify";
 import type { ISocialRecommendationItem, TSocialRecommendationCategory } from "@ptd/social";
 
 import { sendMessage } from "@/messages.ts";
@@ -15,11 +16,13 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const display = useDisplay();
 
 const isRecommendationMenuOpen = ref(false);
 const isLoadingRecommendations = ref(false);
 const recommendationError = ref("");
-const recommendationItems = ref<ISocialRecommendationItem[]>([]);
+// 推荐项只整体替换（result.items 赋值 / map 重建），无元素级就地修改
+const recommendationItems = shallowRef<ISocialRecommendationItem[]>([]);
 let recommendationRequestId = 0;
 
 const recommendationCategories: TSocialRecommendationCategory[] = ["movie", "tv", "variety", "anime"];
@@ -170,6 +173,16 @@ function getRecommendationPosterSrc(item: ISocialRecommendationItem) {
   return item.poster;
 }
 
+/**
+ * 评分来自社交信息（可能还有旧版本缓存下来的字符串），统一按数字格式化：
+ * 非数字时退回「暂无评分」，避免在这里抛错——该行由 VListItemTitle 单独渲染，
+ * 一旦抛错整行（标题与评分）都会被 Vue 换成空注释，表现就是「标题莫名消失」。
+ */
+function formatRecommendationRating(value: unknown) {
+  const score = Number(value);
+  return score > 0 ? score.toFixed(1) : t("layout.header.hotRecommendations.noRating");
+}
+
 watch(isRecommendationMenuOpen, (isOpen) => {
   if (isOpen) {
     loadRecommendations();
@@ -189,7 +202,7 @@ watch(isRecommendationMenuOpen, (isOpen) => {
       />
     </template>
 
-    <v-card min-width="1120" max-width="1280">
+    <v-card class="recommendation-menu-card" max-width="1280" :min-width="display.lgAndDown.value ? undefined : 1120">
       <v-card-title class="d-flex align-center py-2">
         <v-icon icon="mdi-fire" class="mr-2" />
         <span class="text-body-large">{{ t("layout.header.hotRecommendations.title") }}</span>
@@ -258,9 +271,7 @@ watch(isRecommendationMenuOpen, (isOpen) => {
                   <span class="hot-recommendation-title text-truncate">{{ item.title }}</span>
                   <span class="hot-recommendation-rating">
                     <v-icon icon="mdi-star" color="amber-darken-2" size="x-small" class="mr-1" />
-                    {{
-                      item.ratingScore ? item.ratingScore.toFixed(1) : t("layout.header.hotRecommendations.noRating")
-                    }}
+                    {{ formatRecommendationRating(item.ratingScore) }}
                   </span>
                 </v-list-item-title>
 
@@ -384,5 +395,18 @@ watch(isRecommendationMenuOpen, (isOpen) => {
   color: rgba(var(--v-theme-on-surface), 0.58);
   font-size: 0.72rem;
   line-height: 1.25;
+}
+
+/* 小屏幕下菜单改为视口内浮层：固定 1120px 最小宽度会直接撑出屏幕 */
+@media (max-width: 1144.98px) {
+  .recommendation-menu-card {
+    width: calc(100vw - 24px);
+    max-height: 76vh;
+    overflow-y: auto;
+  }
+
+  .hot-recommendation-list {
+    max-height: 320px;
+  }
 }
 </style>

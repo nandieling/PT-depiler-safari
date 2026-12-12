@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { type ITorrent } from "@ptd/site";
 
@@ -7,8 +7,8 @@ import { sendMessage } from "@/messages.ts";
 import { useRuntimeStore } from "@/options/stores/runtime.ts";
 import { useMetadataStore } from "@/options/stores/metadata.ts";
 
-import type { IRemoteDownloadDialogData } from "../types.ts";
-import { copyTextToClipboard, doKeywordSearch, siteInstance, wrapperConfirmFn, type IPtdData } from "../utils.ts";
+import { usePtdData, useRemoteDownloadDialogData } from "../injectionKeys.ts";
+import { copyTextToClipboard, doKeywordSearch, siteInstance, wrapperConfirmFn } from "../utils.ts";
 
 import AdvanceListModuleDialog from "../components/AdvanceListModuleDialog.vue";
 import SpeedDialBtn from "../components/SpeedDialBtn.vue";
@@ -18,7 +18,7 @@ const metadataStore = useMetadataStore();
 const runtimeStore = useRuntimeStore();
 const { t } = useI18n();
 
-const ptdData = inject<IPtdData>("ptd_data", {});
+const ptdData = usePtdData();
 const enabledDownloadersBySite = computed(() => {
   return metadataStore.getEnabledDownloadersBySite(ptdData.siteId ?? "");
 });
@@ -59,6 +59,7 @@ async function handleLocalDownloadMulti() {
       } catch {
         failedCount += 1;
       }
+<<<<<<< ours
     }
 
     if (failedCount > 0) {
@@ -67,6 +68,13 @@ async function handleLocalDownloadMulti() {
   } finally {
     localDownloadMultiStatus.value = false;
   }
+=======
+    })
+    .finally(() => {
+      localDownloadMultiStatus.value = false;
+    })
+    .catch(() => {});
+>>>>>>> theirs
 }
 
 const linkCopyMultiStatus = ref<boolean>(false);
@@ -92,31 +100,36 @@ function handleLinkCopyMulti() {
     })
     .finally(() => {
       linkCopyMultiStatus.value = false;
-    });
+    })
+    .catch(() => {});
 }
 
-const remoteDownloadDialogData = inject<IRemoteDownloadDialogData>("remoteDownloadDialogData")!;
+const remoteDownloadDialogData = useRemoteDownloadDialogData();
 
 function handleRemoteDownloadMulti(isDefaultSend = false) {
-  parseListPage().then(({ torrents }) => {
-    if (torrents.length > 0) {
-      remoteDownloadDialogData.torrents = torrents;
-      remoteDownloadDialogData.isDefaultSend = isDefaultSend;
-      remoteDownloadDialogData.show = true;
-    }
-  });
+  parseListPage()
+    .then(({ torrents }) => {
+      if (torrents.length > 0) {
+        remoteDownloadDialogData.torrents = torrents;
+        remoteDownloadDialogData.isDefaultSend = isDefaultSend;
+        remoteDownloadDialogData.show = true;
+      }
+    })
+    .catch(() => {});
 }
 
 const parsedTorrents = shallowRef<ITorrent[]>([]);
 const showAdvanceListModuleDialog = ref<boolean>(false);
 
 function handleAdvanceListModule() {
-  parseListPage().then(({ torrents }) => {
-    if (torrents.length > 0) {
-      parsedTorrents.value = torrents;
-      showAdvanceListModuleDialog.value = true;
-    }
-  });
+  parseListPage()
+    .then(({ torrents }) => {
+      if (torrents.length > 0) {
+        parsedTorrents.value = torrents;
+        showAdvanceListModuleDialog.value = true;
+      }
+    })
+    .catch(() => {});
 }
 
 async function handleSearch() {
@@ -138,7 +151,9 @@ function openFavoriteDialog(torrents: ITorrent[]) {
 }
 
 function handleFavoriteMulti() {
-  parseListPage().then(({ torrents }) => openFavoriteDialog(torrents));
+  parseListPage()
+    .then(({ torrents }) => openFavoriteDialog(torrents))
+    .catch(() => {});
 }
 
 function handleFavoriteSelected(torrents: ITorrent[]) {

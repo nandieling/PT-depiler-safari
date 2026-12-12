@@ -5,8 +5,8 @@ import type {
   IUserInfo,
   TSiteHost,
   TSiteID as TSiteKey,
+  TSelectSearchCategoryValue,
 } from "@ptd/site";
-import type { TSelectSearchCategoryValue } from "@ptd/site";
 import type { CAddTorrentOptions, DownloaderBaseConfig } from "@ptd/downloader";
 import type { IMediaServerBaseConfig } from "@ptd/mediaServer";
 import type { IBackupConfig, IBackupRetention } from "@ptd/backupServer";
@@ -70,6 +70,7 @@ export type TMediaServerKey = string;
 export interface IMediaServerMetadata extends IMediaServerBaseConfig {
   id: TMediaServerKey;
   enabled: boolean;
+  sortIndex?: number; // 排序索引，默认值取 100（数值越大越靠前，与站点 / 下载器的优先级同口径）
   [key: string]: any; // 其他配置项
 }
 

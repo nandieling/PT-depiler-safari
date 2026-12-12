@@ -5,9 +5,13 @@
  * @PDSDefinitions https://github.com/mantou568/pre-dessert-sites/blob/main/site_config/sites/52pt.json
  */
 import type { ISiteMetadata, IUserInfo } from "../types";
-import { CategoryInclbookmarked, CategoryIncldead, CategorySpstate, SchemaMetadata } from "../schemas/NexusPHP";
+import NexusPHP, {
+  CategoryInclbookmarked,
+  CategoryIncldead,
+  CategorySpstate,
+  SchemaMetadata,
+} from "../schemas/NexusPHP";
 import { userInfoWithInvitesInUserDetailsPage } from "./kunlun";
-import NexusPHP from "../schemas/NexusPHP";
 
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
@@ -238,6 +242,18 @@ export const siteMetadata: ISiteMetadata = {
       privilege: "校区创始人等级，最高权限。",
     },
   ],
+
+  search: {
+    ...SchemaMetadata.search,
+    selectors: {
+      ...SchemaMetadata.search.selectors,
+      // 2026-11-07 Jackett b2d8d13e「drop titles without DL」：行收紧为带下载链接的行，
+      // 剔除公告/广告等没有下载按钮的表格行。与我们 NexusPHP 默认的 `table.torrents:last > tbody > tr`
+      // （仅按表头猜列）相比语义等价且更稳；link 仍走基类 baseLinkQuery（download.php?id + img[alt=download]），
+      // 被剔除的行本来就取不到 link，覆写 rows 只会减少空行、不会丢正常种子。
+      rows: { selector: 'table.torrents > tbody > tr:has(a[href^="download.php?id="])' },
+    },
+  },
 
   userInfo: userInfoWithInvitesInUserDetailsPage,
 };

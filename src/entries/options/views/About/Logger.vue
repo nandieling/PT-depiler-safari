@@ -6,6 +6,7 @@ import type { DataTableHeader } from "vuetify";
 import { sendMessage } from "@/messages.ts";
 import { ILoggerItem } from "@/shared/types.ts";
 import { formatDate } from "@/options/utils.ts";
+import { useTableColumnFit } from "@/options/directives/useTableColumnFit.ts";
 
 const { t } = useI18n();
 const logger = shallowRef<ILoggerItem[]>([]);
@@ -26,9 +27,11 @@ function showLogDataDialogHandler(item: ILoggerItem) {
 }
 
 function loadLogger() {
-  sendMessage("getLogger", undefined).then((res) => {
-    logger.value = res;
-  });
+  sendMessage("getLogger", undefined)
+    .then((res) => {
+      logger.value = res;
+    })
+    .catch(() => {});
 }
 
 // 轮询日志的定时器句柄：必须在组件卸载时清掉。
@@ -44,13 +47,17 @@ onUnmounted(() => {
   clearInterval(loggerTimer);
   loggerTimer = undefined;
 });
+
+const { tableRef: fitTableRef, fittedHeaders, tableClass: fitTableClass } = useTableColumnFit(tableHeader);
 </script>
 
 <template>
   <v-alert :title="t('route.About.Logger')" type="info" />
 
   <v-data-table
-    :headers="tableHeader"
+    ref="fitTableRef"
+    :class="fitTableClass"
+    :headers="fittedHeaders"
     :items="logger"
     :sort-by="[{ key: 'time', order: 'desc' }]"
     class="table-stripe table-header-no-wrap"
