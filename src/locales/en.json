@@ -1122,7 +1122,6 @@
       "aka": "AKA",
       "allowContentScript": "Load Content Script",
       "allowQueryUserInfo": "Allow access USP",
-      "allowQueryUserInfoHint": "When enabled, the extension visits the site profile page on user actions to collect upload, download, level and other data",
       "allowSearch": "Allow Search",
       "groups": "Site Groups",
       "isOffline": "Offline",
