@@ -40,6 +40,8 @@ export const siteMetadata: ISiteMetadata = {
   favicon: "./fsm.jpg",
 
   version: 1,
+  lang: "zh-CN",
+
   id: "fsm",
   name: "FSM",
   aka: ["飞天拉面神教"],
@@ -215,34 +217,6 @@ export const siteMetadata: ISiteMetadata = {
   ],
    */
 } as const;
-
-interface IFsmActress {
-  id: number;
-  name: string;
-  avatar: string;
-}
-
-interface IFsmRawTorrent {
-  actress?: IFsmActress[];
-  tags?: string[];
-  status: {
-    hasStatus: boolean;
-    upCoefficient: number;
-    downCoefficient: number;
-    class: string | null;
-    name: "Free" | "2xFree" | null;
-  };
-  snatchInfo?: {
-    status: string | null;
-    progress: number | null;
-  };
-}
-
-interface IFsmRawResp<T> {
-  success: boolean;
-  data: T;
-  msg: string;
-}
 
 /**
  * FSM 站点类，交互通过 API 进行

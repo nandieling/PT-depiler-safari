@@ -5,17 +5,14 @@
  */
 import { buildCategoryOptionsFromList } from "../utils";
 import { type IUserInfo, type ITorrent, type ISiteMetadata } from "../types";
-import GazelleJSONAPI, {
-  SchemaMetadata,
-  userJsonResponse,
-  groupBrowseResult,
-  groupTorrent,
-} from "../schemas/GazelleJSONAPI.ts";
+import GazelleJSONAPI, { SchemaMetadata, groupBrowseResult, groupTorrent } from "../schemas/GazelleJSONAPI.ts";
 
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "dicmusic",
   name: "DICMusic",
   aka: ["DIC", "海豚"],

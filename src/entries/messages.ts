@@ -17,6 +17,7 @@ import type {
 import type {
   IMediaServerId,
   IMediaServerItem,
+  IMediaServerLibrary,
   IMediaServerOverview,
   IMediaServerSearchOptions,
   IMediaServerSearchResult,
@@ -45,7 +46,7 @@ export interface ITorrentInfoForVerification {
   }>;
 }
 
-import type { TExtensionStorageKey, IExtensionStorageSchema } from "@/storage.ts";
+import type { TExtensionStorageKey, IExtensionStorageSchema, TPatchExtStorageOp } from "@/background/utils/storage.ts";
 import {
   ILoggerItem,
   IRestoreOptions,
@@ -67,6 +68,13 @@ import {
 } from "@/shared/types.ts";
 
 import { isDebug } from "~/helper.ts";
+
+/**
+ * content-script 引导的页面判定结果（`matchContentScriptPage` 的返回值）：
+ * 命中哪类页面就按哪类挂载，`null` 表示不注入。
+ */
+export type TContentScriptPageMatch =
+  { type: "social"; socialSite: TSupportSocialSite$1 } | { type: "site"; siteId: TSiteID };
 
 type TMessageMap = Record<string, (data: any) => any>;
 
@@ -96,6 +104,7 @@ interface ProtocolMap extends TMessageMap {
   // 1.2 chrome.storage
   getExtStorage<T extends TExtensionStorageKey>(key: T): IExtensionStorageSchema[T];
   setExtStorage<T extends TExtensionStorageKey>(data: { key: T; value: IExtensionStorageSchema[T] }): void;
+  patchExtStorage(data: { ops: TPatchExtStorageOp[]; immediate?: boolean }): void;
 
   // 1.3 chrome.declarativeNetRequest
   updateDNRSessionRules(data: { rule: chrome.declarativeNetRequest.Rule; extOnly?: boolean }): void;
@@ -119,6 +128,16 @@ interface ProtocolMap extends TMessageMap {
   addContextMenu(data: chrome.contextMenus.CreateProperties): string;
   removeContextMenu(data: string): void;
   clearContextMenus(): void;
+
+  // 1.8 content-script 引导（background/utils/base）
+  /**
+   * content-script 引导唯一的页面判定：一次消息同时回答「该 URL 属于哪类页面」与「是否注入」。
+   *
+   * - `{ type: "social", socialSite }`：命中已启用的社交站点，按社交页面挂载
+   * - `{ type: "site", siteId }`：命中已添加且未被例外站点规则排除的站点，按站点页面挂载
+   * - `null`：不注入（全局关闭 / 未命中所属站点 / 用户单独关闭了该页面类型）
+   */
+  matchContentScriptPage(url: string): TContentScriptPageMatch | null;
 
   // 2. 在 offscreen 中注册，涉及页面解析等功能，主要供 options 使用
   logger(data: ILoggerItem): void;
@@ -145,6 +164,12 @@ interface ProtocolMap extends TMessageMap {
   getMediaServerItemDetail(data: { mediaServerId: IMediaServerId; itemId: string }): IMediaServerItem | null;
   /** 调研 C14 / C20：按需生成媒体库概览（整库遍历与聚合都在 offscreen 里完成，只回传统计结果） */
   getMediaServerOverview(data: { mediaServerId: IMediaServerId; maxItems?: number }): IMediaServerOverview | null;
+  /** 调研 C18：继续观看；null 表示该服务器（或该配置）不支持此视图 */
+  getMediaServerResumeItems(data: { mediaServerId: IMediaServerId; limit?: number }): IMediaServerItem[] | null;
+  /** 调研 C18：收藏（Emby / Jellyfin 的 IsFavorite 过滤，只取电影与剧集）；null 表示不支持 */
+  getMediaServerFavoriteItems(data: { mediaServerId: IMediaServerId; limit?: number }): IMediaServerItem[] | null;
+  /** 调研 C18：媒体库列表（Emby / Jellyfin 的 Views、Plex 的 library sections）；null 表示不支持 */
+  getMediaServerLibraries(data: { mediaServerId: IMediaServerId }): IMediaServerLibrary[] | null;
   getSearchResultSnapshotData(snapshotId: TSearchSnapshotKey): ISearchData;
   saveSearchResultSnapshotData(data: { snapshotId: TSearchSnapshotKey; data: ISearchData }): void;
   removeSearchResultSnapshotData(snapshotId: TSearchSnapshotKey): void;
@@ -190,22 +215,19 @@ interface ProtocolMap extends TMessageMap {
   clearDownloadHistory(): void;
 
   // 2.4 用户信息 ( utils/userInfo )
-  getSiteUserInfoResult(siteId: TSiteID): IUserInfo;
-  setSiteLastUserInfo(userInfo: IUserInfo): void;
+  /**
+   * 抓取并落盘某站点的用户信息（返回落盘后的数据）。
+   * 后台批量刷新传 `{ siteId, defer: true }`：结果用 patchExtStorage 交给 SW 的内存缓存攒批，
+   * 每 5 秒或攒够 8 次提交一次，避免每个站点都整份读写一次 userInfo（#1819）。
+   */
+  getSiteUserInfoResult(data: TSiteID | { siteId: TSiteID; defer?: boolean }): IUserInfo;
   cancelUserInfoQueue(): void;
   getSiteUserInfo(siteId: TSiteID): Record<string, IUserInfo>;
   removeSiteUserInfo(data: { siteId: TSiteID; date: string[] }): void;
 
   // 2.5 社交信息 ( utils/socialInformation )
   getSocialInformation(data: { site: TSupportSocialSite$1; sid: string }): ISocialInformation;
-  // 判断 URL 命中的社交站点（供 content-script 引导做轻量预筛，避免把 social 包打进引导，见 issue #1467）
-  matchSocialPage(url: string): TSupportSocialSite$1 | null;
 
-  /**
-   * content-script 引导用：判断该 URL 命中哪个站点，以及该站点是否允许注入。
-   * 只需 host → siteId 一项判断，因此不再把整份 metadata store 搬到页面上下文。
-   */
-  matchSitePage(url: string): { siteId: TSiteID; allowContentScript: boolean } | null;
   getSocialRecommendations(data?: {
     flush?: boolean;
     enrichment?: "all" | "none" | "visible";
@@ -283,6 +305,9 @@ function createMessageWrapper<PM extends ProtocolMap>(original: {
     // 深拷贝数据，避免 Vue 响应式 Proxy 或其他不可序列化对象进入消息链路引发 DataCloneError。
     // 原实现仅对 firefox 生效，Chrome/Edge 下同样存在该问题（见 issue #1431），
     // 故对所有浏览器统一执行深拷贝。
+    //
+    // ⚠️ onMessage 的**返回值**同样由浏览器序列化（Chrome 用 JSON、Firefox 用 structured clone），
+    // 同样不能是响应式 ref / Proxy，否则 Firefox 下回包克隆失败、调用方永远拿不到数据（issue #1716）。
     if (typeof data !== "undefined") {
       data = JSON.parse(JSON.stringify(data));
     }
@@ -305,3 +330,15 @@ export const { sendMessage, onMessage } = createMessageWrapper(
     logger: __BROWSER__ == "firefox" || isDebug ? console : undefined,
   }),
 );
+
+/**
+ * 用户信息刷新队列被主动取消（`cancelUserInfoQueue` → p-queue 的 `clear()`）时抛出的稳定错误信息。
+ *
+ * p-queue 10 起 `clear()` 会以 AbortError 结束被移除的排队任务，但 AbortError 是 DOMException，
+ * 经 `sendMessage` 跨上下文序列化后无法可靠识别，因此 offscreen 侧统一归一化成这个信息再抛给调用方。
+ */
+export const USER_INFO_QUEUE_CANCELLED = "USER_INFO_QUEUE_CANCELLED";
+
+export function isUserInfoQueueCancelledError(error: unknown): boolean {
+  return (error as Error | undefined)?.message === USER_INFO_QUEUE_CANCELLED;
+}

@@ -90,6 +90,7 @@ const promotionBadgeTextMap: Record<string, TPreDefinedTorrentTagName> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 4,
+  lang: "zh-CN",
   id: "rousipro",
   name: "Rousi Pro",
   tags: ["综合", "影视", "音乐", "电子书"],
@@ -265,7 +266,7 @@ export default class RousiPro extends PrivateSite {
 
     // 在请求的 headers 中添加 Bearer Token
     axiosConfig.headers = {
-      ...(axiosConfig.headers ?? {}),
+      ...axiosConfig.headers,
       Authorization: `Bearer ${this.userPasskey}`,
     };
 

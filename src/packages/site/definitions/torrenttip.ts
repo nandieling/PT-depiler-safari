@@ -36,14 +36,17 @@ function fixMagnet(href: string): string {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "ko-KR",
   id: "torrenttip",
   name: "Torrenttip",
   description: "Torrenttip（토렌트팁）是韩国公共 BT 索引站，收录韩国影视、综艺、音乐等资源",
   tags: ["综合"],
 
   type: "public",
-  urls: ["https://torrenttip249.top/"],
+  urls: ["https://torrenttip256.top/"],
   legacyUrls: [
+    "https://torrenttip254.top/",
+    "https://torrenttip255.top/",
     "https://torrenttip232.top/",
     "https://torrenttip233.top/",
     "https://torrenttip234.top/",
@@ -61,6 +64,12 @@ export const siteMetadata: ISiteMetadata = {
     "https://torrenttip246.top/",
     "https://torrenttip247.top/",
     "https://torrenttip248.top/",
+    "https://torrenttip249.top/",
+    "https://torrenttip250.top/",
+    // 2026-11-14 按 Jackett dac7534c 域名轮换更新：主域 251 → 252，旧域进 legacyUrls
+    "https://torrenttip251.top/",
+    // 2026-11-20 按 Jackett 35976663 轮换：主域 252 → 253（周五，落在进包窗口内）
+    "https://torrenttip252.top/",
   ],
 
   timezoneOffset: "+0000",

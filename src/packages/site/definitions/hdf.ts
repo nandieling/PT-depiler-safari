@@ -1,4 +1,3 @@
-import Sizzle from "sizzle";
 import BittorrentSite from "../schemas/AbstractBittorrentSite.ts";
 import Gazelle, { SchemaMetadata } from "../schemas/Gazelle.ts";
 import { type ISearchInput, type ISiteMetadata, type ITorrent } from "../types";
@@ -56,6 +55,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "fr-FR",
+
   id: "hdf",
   name: "HD-Forever",
   aka: ["HD-F", "HDF"],

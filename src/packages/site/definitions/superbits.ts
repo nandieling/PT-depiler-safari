@@ -3,8 +3,7 @@
  * @JackettDefinitions https://github.com/Jackett/Jackett/blob/master/src/Jackett.Common/Definitions/superbits.yml
  */
 import type { ISiteMetadata, ITorrent, ISearchInput, ITorrentTag } from "../types";
-import Rartracker from "../schemas/Rartracker";
-import { SchemaMetadata } from "../schemas/Rartracker";
+import Rartracker, { SchemaMetadata } from "../schemas/Rartracker";
 
 // rartracker API 返回的种子数据结构（Superbits 特有字段）
 interface ISuperbitsTorrent {
@@ -25,6 +24,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "sv-SE",
+
   id: "superbits",
   name: "Superbits",
   description: "Sveriges största bittorrent tracker.",
@@ -36,7 +37,7 @@ export const siteMetadata: ISiteMetadata = {
   type: "private",
   schema: "Rartracker",
 
-  urls: ["uggcf://fhcreovgf.bet/"],
+  urls: ["uggcf://fhcreovgf.bet/", "uggcf://fhcreovgf.pp/"],
 
   category: [
     {

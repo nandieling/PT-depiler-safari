@@ -7,6 +7,7 @@ import {
   AbstractMediaServer,
   IMediaServerBaseConfig,
   IMediaServerItem,
+  IMediaServerLibrary,
   IMediaServerMetadata,
   IMediaServerOverview,
   IMediaServerOverviewOptions,
@@ -162,6 +163,42 @@ interface IPlexRecentlyAddedItem extends Omit<IPlexSearchItem, "Media"> {
   parentTitle?: string; // 父标题，可能是系列名称
 }
 
+/** `/library/sections` 返回的一个媒体库（Plex 叫 library section） */
+interface IPlexSection {
+  key: string;
+  title: string;
+  /** movie / show / artist / photo … */
+  type?: string;
+  /** 库封面：相对路径（`/library/sections/1/composite/…`） */
+  thumb?: string;
+}
+
+/**
+ * Discover（Plex.tv 云端）观看列表条目。
+ *
+ * 注意：这份数据**不在 PMS 上**，是 `discover.provider.plex.tv` 返回的云端元数据，
+ * 字段与 PMS 的 `Metadata` 相似但更少（没有 Media/MediaPart，thumb 是绝对地址）。
+ */
+interface IPlexWatchlistItem {
+  ratingKey?: string;
+  key?: string;
+  guid?: string;
+  /** movie / show … */
+  type?: string;
+  title?: string;
+  originalTitle?: string;
+  summary?: string;
+  year?: number;
+  thumb?: string;
+  art?: string;
+  duration?: number;
+  audienceRating?: number;
+  /** Plex 公共页（`https://watch.plex.tv/movie/…`） */
+  publicPagesURL?: string;
+  watchlistedAt?: number;
+  Genre?: Array<{ tag: string }>;
+}
+
 interface IPlexSearchData<T = IPlexSearchItem> {
   Metadata: T[];
   identifier: string;
@@ -172,6 +209,9 @@ interface IPlexSearchData<T = IPlexSearchItem> {
 }
 
 export default class Plex extends AbstractMediaServer<IPlexConfig> {
+  /** Discover（Plex.tv 云端）基址：观看列表等账号维度的数据只能从这里取 */
+  private static readonly DISCOVER_BASE = "https://discover.provider.plex.tv";
+
   /**
    * 服务器根地址。
    *
@@ -341,7 +381,7 @@ export default class Plex extends AbstractMediaServer<IPlexConfig> {
       if (response.status === 200 && item) {
         return this.buildPlexMediaItem(item, await this.getServerIdentity());
       }
-    } catch (e) {
+    } catch {
       // 忽略：详情拿不到就只展示列表已有的信息
     }
     return undefined;
@@ -398,6 +438,7 @@ export default class Plex extends AbstractMediaServer<IPlexConfig> {
   private buildPlexMediaItem(
     item: IPlexSearchItem | IPlexRecentlyAddedItem,
     serverIdentity: string | undefined,
+    options: { withParentTitle?: boolean } = {},
   ): IMediaServerItem<IPlexSearchItem | IPlexRecentlyAddedItem> {
     const media = (item as IPlexSearchItem).Media?.[0];
     const part = media?.Part?.[0];
@@ -406,11 +447,14 @@ export default class Plex extends AbstractMediaServer<IPlexConfig> {
     const hasStreams = streams.length > 0;
     const isPlayed = (item.viewCount ?? 0) > 0;
 
+    // 季/集条目的剧名在 parentTitle 上（只有 IPlexRecentlyAddedItem 声明了它）
+    const parentTitle = (item as IPlexRecentlyAddedItem).parentTitle;
+
     const mediaItem: IMediaServerItem<IPlexSearchItem | IPlexRecentlyAddedItem> = {
       server: this.config.id!,
       id: item.ratingKey ?? item.key.replace(/\/children$/, ""),
-      // @ts-ignore
-      name: item.parentTitle ? `${item.parentTitle} (${item.title})` : item.title,
+      // 搜索/概览里用「剧名 (集名)」避免季/集条目重名；继续观看是单集视图，只留集名（UI 自己拼 SxxExx）
+      name: (options.withParentTitle ?? true) && parentTitle ? `${parentTitle} (${item.title})` : item.title,
       url: `${this.webBaseUrl}#!/server/${serverIdentity}/details?key=${encodeURIComponent(item.key.replace(/\/children$/, ""))}`,
       type: item.type.charAt(0).toUpperCase() + item.type.slice(1),
       description: item.summary || (item as IPlexRecentlyAddedItem).parentSummary || "",
@@ -508,6 +552,110 @@ export default class Plex extends AbstractMediaServer<IPlexConfig> {
     };
 
     return mediaItem;
+  }
+
+  /**
+   * 调研 C18：继续观看。Plex 的对应接口是 `/library/onDeck`（按最近观看倒序，天然就是「继续观看」流）。
+   */
+  public override async getResumeItems(limit = 24): Promise<IMediaServerItem[] | undefined> {
+    try {
+      const serverIdentity = await this.getServerIdentity();
+      const response = await this.request<IPlexJsonResponse<IPlexSearchData>>("/library/onDeck", {
+        params: {
+          "X-Plex-Container-Start": 0,
+          "X-Plex-Container-Size": limit,
+          includeGuids: 1,
+        },
+      });
+
+      return (response.data?.MediaContainer?.Metadata ?? [])
+        .filter((item) => ["movie", "episode"].includes(item.type))
+        .map((item) => this.buildPlexMediaItem(item, serverIdentity, { withParentTitle: false }));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * 调研 C18：收藏 = Plex 的「观看列表（Watchlist）」。
+   *
+   * 这个列表属于 **Plex.tv 账号**而不是 PMS，直接打 `discover.provider.plex.tv`，
+   * 同一个 X-Plex-Token 即可；条目是云端元数据（`metadata-static.plex.tv` 的绝对封面地址）。
+   * 没外网 / token 过期时返回空数组，不影响其它视图。
+   */
+  public override async getFavoriteItems(limit = 48): Promise<IMediaServerItem[] | undefined> {
+    try {
+      const response = await axios.request<IPlexJsonResponse<{ Metadata?: IPlexWatchlistItem[] }>>({
+        baseURL: Plex.DISCOVER_BASE,
+        url: "/library/sections/watchlist/all",
+        method: "GET",
+        timeout: this.config.timeout,
+        params: {
+          "X-Plex-Container-Start": 0,
+          "X-Plex-Container-Size": Math.max(1, limit),
+        },
+        headers: {
+          Accept: "application/json",
+          "X-Plex-Token": this.config.auth.apikey,
+          "X-Plex-Client-Identifier": "pt-depiler-media-server",
+        },
+      });
+
+      const items = response.data?.MediaContainer?.Metadata ?? [];
+      return items.map((item) => this.buildWatchlistItem(item));
+    } catch {
+      return [];
+    }
+  }
+
+  private buildWatchlistItem(item: IPlexWatchlistItem): IMediaServerItem {
+    const discoverKey = item.key ?? "";
+    return {
+      server: this.config.id!,
+      id: item.ratingKey ?? discoverKey,
+      name: item.title ?? item.originalTitle ?? "",
+      // 优先落 Plex 公共页（不登录也能看），没有再退回本地 Web 的 Discover 详情路由
+      url:
+        item.publicPagesURL ||
+        `${this.webBaseUrl}#!/provider/tv.plex.provider.discover/details?key=${encodeURIComponent(discoverKey)}`,
+      type: item.type === "movie" ? "Movie" : item.type === "show" ? "Series" : (item.type ?? "Video"),
+      description: item.summary ?? "",
+      duration: item.duration ?? 0,
+      // 观看列表的封面是 metadata-static.plex.tv 的绝对地址，浏览器直连打不开 → 走 PMS 代理
+      poster: this.getPlexImageUrl(item.thumb),
+      tags: (item.Genre ?? []).map((genre) => ({ name: genre.tag, url: "" })),
+      rating: typeof item.audienceRating === "number" ? item.audienceRating : undefined,
+      productionYear: item.year,
+      user: {
+        IsFavorite: true,
+        IsPlayed: false,
+        playbackPosition: 0,
+      },
+      raw: item,
+    } as IMediaServerItem;
+  }
+
+  /**
+   * 调研 C18：媒体库列表（`/library/sections`）。Plex 的 section 与 Emby 的 View 同义，
+   * 封面用 `thumb`（库合成图），点卡片打开 `#!/server/{id}/library/sections/{key}/all`。
+   */
+  public override async getLibraries(): Promise<IMediaServerLibrary[] | undefined> {
+    try {
+      const serverIdentity = await this.getServerIdentity();
+      const response = await this.request<IPlexJsonResponse<{ Directory?: IPlexSection[] }>>("/library/sections");
+      if (!serverIdentity) return [];
+
+      return (response.data?.MediaContainer?.Directory ?? []).map((section) => ({
+        server: this.config.id!,
+        id: section.key,
+        name: section.title,
+        url: `${this.webBaseUrl}#!/server/${serverIdentity}/library/sections/${section.key}/all`,
+        collectionType: section.type,
+        poster: section.thumb ? this.getPlexImageUrl(section.thumb) : undefined,
+      }));
+    } catch {
+      return [];
+    }
   }
 
   public override async getSearchResult(

@@ -11,7 +11,7 @@ import { useConfigStore } from "@/options/stores/config.ts";
 import { useMetadataStore } from "@/options/stores/metadata.ts";
 import { useRuntimeStore } from "@/options/stores/runtime.ts";
 import { useTableCustomFilter } from "@/options/directives/useAdvanceFilter.ts";
-import { useTableActionColumn } from "@/options/directives/useTableActionColumn.ts";
+import { useTableColumnFit } from "@/options/directives/useTableColumnFit.ts";
 
 import AddDialog from "./AddDialog.vue";
 import EditDialog from "./EditDialog.vue";
@@ -30,6 +30,16 @@ const { t } = useI18n();
 const configStore = useConfigStore();
 const runtimeStore = useRuntimeStore();
 const metadataStore = useMetadataStore();
+
+/**
+ * 「获取个人信息」开关被禁用时的悬浮提示原因（正常可操作时返回空串，不挂载冗余提示与图标）。
+ */
+function userInfoDisabledHint(item: ISiteTableItem): string {
+  if (item.metadata.isDead) return t("SetSite.common.siteDead");
+  if (item.userConfig.isOffline) return t("SetSite.common.siteOffline");
+  if (!item.metadata.hasUserInfo) return t("SetSite.common.noUserInfo");
+  return "";
+}
 
 const showAddDialog = ref<boolean>(false);
 const showEditDialog = ref<boolean>(false);
@@ -66,10 +76,7 @@ const tableHeader = computed(() => {
     });
   }
 
-  return useTableActionColumn([
-    ...baseHeaders,
-    { title: t("common.action"), key: "action", sortable: false },
-  ] as DataTableHeader[]);
+  return [...baseHeaders, { title: t("common.action"), key: "action", sortable: false }] as DataTableHeader[];
 });
 
 const booleanUserConfigKeywords = ["isOffline", "allowSearch", "allowQueryUserInfo"];
@@ -87,9 +94,7 @@ const {
     keywords: ["id", ...booleanUserConfigKeywords.map((x) => `userConfig.${x}`), "userConfig.groups"],
   },
   titleFields: ["metadata.name", "metadata.urls", "userConfig.merge.name", "userConfig.url"],
-  format: {
-    ...Object.fromEntries(booleanUserConfigKeywords.map((x) => [`userConfig.${x}`, "boolean"])),
-  },
+  format: Object.fromEntries(booleanUserConfigKeywords.map((x) => [`userConfig.${x}`, "boolean"])),
 });
 
 const tableSelected = ref<TSiteID[]>([]);
@@ -183,6 +188,8 @@ function sortIndexLongPressBinding(siteId: TSiteID, position: "up" | "down"): [(
     },
   ];
 }
+
+const { tableRef: fitTableRef, fittedHeaders, tableClass: fitTableClass } = useTableColumnFit(tableHeader);
 </script>
 
 <template>
@@ -286,8 +293,10 @@ function sortIndexLongPressBinding(siteId: TSiteID, position: "up" | "down"): [(
     </v-card-title>
 
     <v-data-table
+      ref="fitTableRef"
+      :class="fitTableClass"
       v-model="tableSelected"
-      :headers="tableHeader"
+      :headers="fittedHeaders"
       :items="allAddedSiteInfo"
       :items-per-page="configStore.tableBehavior.SetSite.itemsPerPage"
       :custom-filter="tableFilterFn"
@@ -366,9 +375,29 @@ function sortIndexLongPressBinding(siteId: TSiteID, position: "up" | "down"): [(
         />
       </template>
       <template #item.userConfig.allowQueryUserInfo="{ item }">
+        <!-- 禁用态的 v-switch 带有 pointer-events: none，仅在禁用时用外层容器承载 v-tooltip 说明原因 -->
+        <v-tooltip
+          v-if="userInfoDisabledHint(item)"
+          :offset="-11"
+          :text="userInfoDisabledHint(item)"
+          location="top"
+          max-width="400"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <div v-bind="tooltipProps" class="d-inline-flex" style="vertical-align: middle">
+              <v-switch
+                :model-value="item.metadata.hasUserInfo ? item.userConfig.allowQueryUserInfo : false"
+                class="table-switch-btn"
+                color="success"
+                disabled
+                hide-details
+              />
+            </div>
+          </template>
+        </v-tooltip>
         <v-switch
+          v-else
           v-model="item.userConfig.allowQueryUserInfo"
-          :disabled="item.metadata.isDead || item.userConfig.isOffline || !item.metadata.hasUserInfo"
           class="table-switch-btn"
           color="success"
           hide-details

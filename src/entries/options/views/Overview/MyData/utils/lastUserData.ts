@@ -1,6 +1,6 @@
 import { ref, computed } from "vue";
 import { type ISiteUserConfig, type IUserInfo, TSiteID } from "@ptd/site";
-import { sendMessage } from "@/messages.ts";
+import { isUserInfoQueueCancelledError, sendMessage } from "@/messages.ts";
 import { useRuntimeStore } from "@/options/stores/runtime.ts";
 
 import { differenceInDays } from "date-fns";
@@ -62,10 +62,10 @@ export async function initTableData() {
       siteMeta.type === "public" ||
       // 根据配置决定是否显示已死亡站点的用户信息
       (!configStore.userInfo.showDeadSiteInOverview && siteMeta.isDead) ||
-      // 根据配置决定是否显示设置了离线模式或不允许查询用户信息的站点
+      // 根据配置决定是否显示设置了离线模式、不支持或不允许查询用户信息的站点
       (!siteMeta.isDead &&
         !configStore.userInfo.showPassedSiteInOverview &&
-        (siteUserConfig.isOffline || siteUserConfig.allowQueryUserInfo === false))
+        (siteUserConfig.isOffline || !siteMeta.hasUserInfo || siteUserConfig.allowQueryUserInfo === false))
     ) {
       continue;
     }
@@ -89,6 +89,11 @@ export function flushSiteLastUserInfo(sites: TSiteID[]) {
     sendMessage("getSiteUserInfoResult", site)
       .then((userInfo) => updatePerSiteData(site, userInfo))
       .catch((e) => {
+        // 队列被用户主动取消（p-queue 10 的 clear() 会以 AbortError 结束被移除的排队任务），此时不报错
+        if (isUserInfoQueueCancelledError(e)) {
+          return;
+        }
+
         // 首先检查是否还在刷新，如果没有，则说明队列已经取消了，此时不报错
         if (!runtimeStore.userInfo.flushPlan[site]) {
           runtimeStore.showSnackbar(`获取站点 [${site}] 用户信息失败`, { color: "error" });
@@ -97,7 +102,8 @@ export function flushSiteLastUserInfo(sites: TSiteID[]) {
       })
       .finally(() => {
         runtimeStore.userInfo.flushPlan[site] = false;
-      });
+      })
+      .catch(() => {});
   }
 }
 

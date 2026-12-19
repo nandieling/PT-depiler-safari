@@ -107,6 +107,7 @@ const detailPageSelectors = {
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 5,
+  lang: "en-US",
   id: "anthelion",
   name: "Anthelion",
   aka: ["ANT"],
@@ -529,7 +530,7 @@ export default class Anthelion extends Gazelle {
   ): Promise<AxiosResponse<T>> {
     // ANT 会拒绝 XHR 默认的 Sec-Fetch-Dest: empty，请求需伪装成页面导航。
     axiosConfig.headers = {
-      ...(axiosConfig.headers ?? {}),
+      ...axiosConfig.headers,
       "Sec-Fetch-Dest": "document",
     };
     axiosConfig.withCredentials = true;
@@ -542,7 +543,7 @@ export default class Anthelion extends Gazelle {
    * 需要判断当前页面类型以选择对应的解析方式
    */
   public override transformSearchPage(doc: Document, searchConfig: ISearchInput): Promise<ITorrent[]> {
-    if (!!doc.querySelector("div#covers")) {
+    if (doc.querySelector("div#covers")) {
       searchConfig = {
         ...searchConfig,
         searchEntry: {

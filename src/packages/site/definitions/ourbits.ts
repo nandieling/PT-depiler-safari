@@ -19,6 +19,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "ourbits",
   name: "OurBits",
   aka: ["我堡", "OB"],
@@ -168,7 +170,7 @@ export const siteMetadata: ISiteMetadata = {
   search: {
     ...SchemaMetadata.search,
     advanceKeywordParams: {
-      ...SchemaMetadata.search?.advanceKeywordParams!,
+      ...SchemaMetadata.search!.advanceKeywordParams!,
       douban: {
         requestConfigTransformer: ({ requestConfig: config }) => {
           set(config!, "params.search_area", 5); // params "&search_area=4"

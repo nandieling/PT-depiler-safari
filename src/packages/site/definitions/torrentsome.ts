@@ -35,14 +35,17 @@ function parseDetailTime(text: string): number {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "ko-KR",
   id: "torrentsome",
   name: "Torrentsome",
   description: "Torrentsome（토렌트썸）是韩国公共 BT 索引站，收录韩国影视、综艺、音乐、动画等资源",
   tags: ["综合"],
 
   type: "public",
-  urls: ["https://torrentsome269.com/"],
+  urls: ["https://torrentsome276.com/"],
   legacyUrls: [
+    "https://torrentsome274.com/",
+    "https://torrentsome275.com/",
     "https://torrentsome252.com/",
     "https://torrentsome253.com/",
     "https://torrentsome254.com/",
@@ -60,6 +63,12 @@ export const siteMetadata: ISiteMetadata = {
     "https://torrentsome266.com/",
     "https://torrentsome267.com/",
     "https://torrentsome268.com/",
+    "https://torrentsome269.com/",
+    "https://torrentsome270.com/",
+    // 2026-11-14 按 Jackett dd402db2 域名轮换更新：主域 271 → 272，旧域进 legacyUrls
+    "https://torrentsome271.com/",
+    // 2026-11-20 按 Jackett a6a1f063 轮换：主域 272 → 273（周五，落在进包窗口内）
+    "https://torrentsome272.com/",
   ],
 
   timezoneOffset: "+0900",

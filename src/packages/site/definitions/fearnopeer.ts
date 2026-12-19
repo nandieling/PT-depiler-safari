@@ -5,21 +5,11 @@ import { type ISiteMetadata } from "../types";
 // import { SchemaMetadata } from "../schemas/Unit3D.ts";
 // import { buildCategoryOptionsFromDict, buildCategoryOptionsFromList } from "../utils";
 
-const categoryMap: Record<number, string> = {
-  1: "Movie",
-  2: "TV",
-  3: "Music",
-  6: "Anime",
-  4: "Games",
-  5: "Apps",
-  9: "Sport",
-  11: "Assorted",
-};
-
 export const siteMetadata: ISiteMetadata = {
   // ...SchemaMetadata,
   id: "fearnopeer",
   version: 1,
+  lang: "en-US",
   name: "FearNoPeer",
   aka: ["FNP"],
   description: "FearNoPear is a Private Torrent Tracker for MOVIES / TV / GENERAL",

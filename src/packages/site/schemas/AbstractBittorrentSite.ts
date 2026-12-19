@@ -36,6 +36,7 @@ import {
   parseTimeWithZone,
   tryToNumber,
   hasNonLatinCharacters,
+  normalizeTorrentPromotion,
 } from "../utils";
 
 /** 本引擎一定会提供的键；列出来之后消费方读它们不必再写非空断言 */
@@ -61,6 +62,8 @@ const defaultTorrentSelectorKey = [
   "comments",
   "category",
   "tags",
+  "downloadVolumeFactor",
+  "uploadVolumeFactor",
   "progress",
   "status",
 ];
@@ -100,7 +103,7 @@ export default class BittorrentSite {
    * 登录检查方法，对于公开站点，该方法一定直接返回 True
    * @param raw
    */
-  protected loggedCheck(raw: AxiosResponse): boolean {
+  protected loggedCheck(_raw: AxiosResponse): boolean {
     return true;
   }
 
@@ -527,7 +530,7 @@ export default class BittorrentSite {
    * 如何解析 JSON 或者 Document，获得种子详情列表
    */
   public async transformSearchPage(doc: Document | object | any, searchConfig: ISearchInput): Promise<ITorrent[]> {
-    const { searchEntry, requestConfig } = searchConfig;
+    const { searchEntry } = searchConfig;
     if (!searchEntry!.selectors?.rows) {
       throw Error("列表选择器未定义");
     }
@@ -616,17 +619,42 @@ export default class BittorrentSite {
     // 对获取到的种子进行一些通用的处理
     torrent.site ??= this.metadata.id; // 补全种子的 site 属性
     torrent.id ??= tryToNumber(torrent.url || torrent.link); // 补全种子的 id 属性，如果不存在，则由 url, link 属性替代
-    typeof torrent.url != "undefined" && (torrent.url = this.fixLink(torrent.url as string, requestConfig!));
-    typeof torrent.link != "undefined" && (torrent.link = this.fixLink(torrent.link as string, requestConfig!));
+    if (typeof torrent.url != "undefined") {
+      torrent.url = this.fixLink(torrent.url as string, requestConfig!);
+    }
+    if (typeof torrent.link != "undefined") {
+      torrent.link = this.fixLink(torrent.link as string, requestConfig!);
+    }
+    if (typeof torrent.cover != "undefined") {
+      torrent.cover = this.fixLink(torrent.cover as string, requestConfig!);
+    }
     if (typeof (torrent.size as unknown) === "string") {
       torrent.size = parseSizeString(torrent.size as unknown as string);
     }
-    typeof torrent.size != "undefined" && (torrent.size = tryToNumber(torrent.size));
-    typeof torrent.seeders != "undefined" && (torrent.seeders = tryToNumber(torrent.seeders));
-    typeof torrent.leechers != "undefined" && (torrent.leechers = tryToNumber(torrent.leechers));
-    typeof torrent.completed != "undefined" && (torrent.completed = tryToNumber(torrent.completed));
-    typeof torrent.comments != "undefined" && (torrent.comments = tryToNumber(torrent.comments));
-    typeof torrent.status == "undefined" && (torrent.status = ETorrentStatus.unknown);
+    if (typeof torrent.size != "undefined") {
+      torrent.size = tryToNumber(torrent.size);
+    }
+    if (typeof torrent.seeders != "undefined") {
+      torrent.seeders = tryToNumber(torrent.seeders);
+    }
+    if (typeof torrent.leechers != "undefined") {
+      torrent.leechers = tryToNumber(torrent.leechers);
+    }
+    if (typeof torrent.completed != "undefined") {
+      torrent.completed = tryToNumber(torrent.completed);
+    }
+    if (typeof torrent.comments != "undefined") {
+      torrent.comments = tryToNumber(torrent.comments);
+    }
+    if (typeof torrent.status == "undefined") {
+      torrent.status = ETorrentStatus.unknown;
+    }
+
+    // 选择器未命中时 time 会回落到空串，而空串并不是合法的墙上时间：把它当作「未知」丢掉，
+    // 否则下面的 parseTimeWithZone 会抛 RangeError: Invalid time value（如手机端 HDCity 的 Lo-Fi 列表，见 #1484）
+    if ((torrent.time as unknown as string) === "") {
+      delete torrent.time;
+    }
 
     // 仅当设置了时区偏移时，才进行转换
     if (this.metadata.timezoneOffset && typeof torrent.time !== "undefined") {
@@ -635,7 +663,11 @@ export default class BittorrentSite {
 
     // 在此基础上，不同 schema 可以复写处理过程
     torrent = this.fixParsedTorrent(torrent as ITorrent, row, searchConfig);
-    return torrent;
+
+    // 优惠信息统一收口：无论 factor 来自选择器、诊断方法，还是 fixParsedTorrent 里的站点级修正，
+    // 都在 hook 之后无条件补齐另一种表示（factor 优先），保证每颗种子同时带 factor 与 tag。
+    // 放在这里而不是 hook 内部，是为了让「双写」不依赖子类是否调用 super。
+    return normalizeTorrentPromotion(torrent);
   }
 
   protected parseTorrentRowForTags(
@@ -662,10 +694,15 @@ export default class BittorrentSite {
     return torrent;
   }
 
+  /**
+   * 站点级后处理钩子：在字段全部求值之后、优惠信息归一之前执行，供子类修正站点特有字段。
+   * 优惠的 factor / tag 双写由 `parseWholeTorrentFromRow` 在本钩子之后统一执行（见 utils/promotion.ts），
+   * 因此这里即使什么都做（或覆写时不调用 super）也不会丢归一。
+   */
   protected fixParsedTorrent(
     torrent: ITorrent,
-    row: Element | Document | object,
-    searchConfig: ISearchInput,
+    _row: Element | Document | object,
+    _searchConfig: ISearchInput,
   ): ITorrent {
     return torrent;
   }
@@ -679,7 +716,7 @@ export default class BittorrentSite {
 
     const parsedListPageUrl = doc.URL || location.href; // 获取当前页面的 URL
 
-    const searchEntry: { selectors: TSchemaMetadataListSelectors } = { selectors: {}, ...(this.metadata.search ?? {}) };
+    const searchEntry: { selectors: TSchemaMetadataListSelectors } = { selectors: {}, ...this.metadata.search };
 
     // 使用 list 中定义的 selectors 覆盖掉 search 中的 selectors
     for (const list of this.metadata.list ?? []) {
@@ -776,6 +813,9 @@ export default class BittorrentSite {
     if (torrent.link) {
       torrent.link = this.fixLink(torrent.link, { baseURL: parsedDetailsPage.URL }); // 如果 link 存在，则进行修正
     }
+
+    // 详情页解析出的种子同样保持 factor / tag 双写，口径与列表页一致
+    torrent = normalizeTorrentPromotion(torrent);
 
     return torrent as ITorrent;
   }

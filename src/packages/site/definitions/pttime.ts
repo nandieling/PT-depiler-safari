@@ -18,6 +18,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "pttime",
   name: "PTTime",
   aka: ["PT时间"],
@@ -86,6 +88,7 @@ export const siteMetadata: ISiteMetadata = {
       category: { text: "DEFAULT", selector: ["span.category"], attr: "title" },
       id: { selector: [":self"], attr: "data" },
       link: baseLinkQuery,
+      cover: { selector: "td.torrentimg img", data: "src" },
       url: {
         ...baseLinkQuery,
         filters: [

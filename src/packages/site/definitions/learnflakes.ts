@@ -42,6 +42,7 @@ const categoryMap: Record<number, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "learnflakes",
   name: "LearnFlakes",
   description:
@@ -143,7 +144,7 @@ export const siteMetadata: ISiteMetadata = {
         requestConfig: { url: "/" },
         assertion: { id: "params.memberid" },
         requestConfigTransformer: (config, lastUserInfo: any) => {
-          config.params = { ...(config.params ?? {}), p: "profile", pid: 18, memberid: lastUserInfo.id };
+          config.params = { ...config.params, p: "profile", pid: 18, memberid: lastUserInfo.id };
           return config;
         },
         selectors: {

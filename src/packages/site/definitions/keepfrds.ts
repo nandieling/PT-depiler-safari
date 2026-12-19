@@ -46,6 +46,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "keepfrds",
   name: "PT@KEEPFRDS",
   aka: ["FRDS", "朋友"],
@@ -56,7 +58,6 @@ export const siteMetadata: ISiteMetadata = {
   schema: "NexusPHP",
 
   urls: ["https://pt.keepfrds.com/"],
-  favicon: "https://pt.keepfrds.com/static/favicon-64x64.png",
 
   category: [
     {

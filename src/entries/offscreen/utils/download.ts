@@ -13,7 +13,6 @@ import {
   type CAddTorrentOptions,
   type CTorrent,
   type CTorrentFile,
-  type CTorrentFileSelection,
   type CTorrentPeer,
   type CTorrentTracker,
   type TorrentClientStatus,
@@ -355,7 +354,7 @@ async function downloadTorrent(downloadOption: IDownloadTorrentOption) {
 
       if (leftInterval > 0) {
         logger({ msg: `Site ${torrent.site} download interval not reached, waiting...` });
-        sendMessage("reDownloadTorrent", { ...downloadOption, downloadId, leftInterval }).catch();
+        sendMessage("reDownloadTorrent", { ...downloadOption, downloadId, leftInterval }).catch(() => {});
         return {
           downloadId,
           downloadStatus: await setDownloadStatus(downloadId, "pending"),
@@ -375,7 +374,7 @@ async function downloadTorrent(downloadOption: IDownloadTorrentOption) {
       await siteInstance.getTorrentDownloadRequestConfig(torrent as ITorrent),
     );
   }
-  await patchDownloadHistory(downloadId!, { downloadRequestConfig }).catch(); // 存储下载请求配置，方便后续调试
+  await patchDownloadHistory(downloadId!, { downloadRequestConfig }).catch(() => {}); // 存储下载请求配置，方便后续调试
 
   try {
     downloadStatus = await setDownloadStatus(downloadId, "downloading");
@@ -470,7 +469,7 @@ async function downloadTorrentToLocalFile(
       logger({ msg: `Download torrent file with browser method: ${downloadUri}`, data: downloadOptions });
       await sendMessage("downloadFile", downloadOptions);
       return { downloadStatus: await setDownloadStatus(downloadId, "completed"), errorMessage };
-    } catch (e) {
+    } catch {
       localDownloadMethod = "extension"; // 如果下载失败，直接使用 extension 方法（怎么可能？）
     }
   } else {
@@ -537,7 +536,7 @@ async function downloadTorrentToRemote(
         logger({ msg: "Failed to add torrent to downloader", data: loggerData });
         errorMessage = getErrorMessage(addTorrentResult?.message || "Downloader rejected the torrent");
       }
-      patchDownloadHistory(downloadId, { addTorrentResult }).catch(); // 存储添加种子结果，方便后续调试
+      patchDownloadHistory(downloadId, { addTorrentResult }).catch(() => {}); // 存储添加种子结果，方便后续调试
     } catch (e) {
       logger({ msg: "Error adding torrent to downloader", data: loggerData });
       errorMessage = getErrorMessage(e);
@@ -588,7 +587,7 @@ async function setDownloadStatus(
   downloadId: TTorrentDownloadKey,
   downloadStatus: TTorrentDownloadStatus,
 ): Promise<TTorrentDownloadStatus> {
-  await patchDownloadHistory(downloadId, { downloadStatus }).catch();
+  await patchDownloadHistory(downloadId, { downloadStatus }).catch(() => {});
   return downloadStatus;
 }
 
