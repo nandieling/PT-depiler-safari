@@ -466,6 +466,17 @@ function checkSiteDefinition(file: string, seenIds: Map<string, string>, knownSc
   }
   if (!getProp(meta, "urls")) errors.push(`${at(meta)}  缺少必填字段 \`urls\`（types/site.ts:86）`);
 
+  // 站点语言（效仿 Jackett 定义里的 language，如 zh-CN / en-US）
+  const langNode = getProp(meta, "lang");
+  if (!langNode) errors.push(`${at(meta)}  缺少必填字段 \`lang\`（站点语言 BCP 47 标签，如 "zh-CN" / "en-US"）`);
+  else {
+    const lang = asString(langNode);
+    if (lang === undefined) errors.push(`${at(langNode)}  lang 不是字符串字面量`);
+    else if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+      errors.push(`${at(langNode)}  lang "${lang}" 不是合法的 BCP 47 语言标签（如 zh-CN / en-US）`);
+    }
+  }
+
   const type = asString(getProp(meta, "type"));
   if (getProp(meta, "type") && type === undefined) errors.push(`${at(meta)}  type 不是字符串字面量`);
   else if (type !== undefined && type !== "private" && type !== "public") {
@@ -793,6 +804,7 @@ const DERIVED_ENTRY_KEYS = ["hasUserInputSettingMeta", "hasSearch", "hasUserInfo
 const metadataWithEveryField = {
   id: "check-site-metadata-index",
   name: "Check",
+  lang: "zh-CN",
   type: "private",
   schema: "NexusPHP",
   isDead: true,
@@ -818,7 +830,7 @@ export interface IMetadataIndexContractResult {
 /**
  * `INDEXED_METADATA_FIELDS` 与 `pickSiteMetadataIndexEntry()` 必须一致。
  *
- * 索引的**值**不可能漂移 —— 每次构建都从站点定义现算（见 `vite/plugin/generateSiteIndex.ts`），
+ * 索引的**值**不可能漂移 —— 每次构建都从站点定义现算（见 `vite/plugin/generateVirtualModule.ts`），
  * 没有需要提交的生成产物。唯一会漂的是这层「字段契约」：
  *
  *   · 名单里有、抽取函数没写 → `metadataStore.getSiteMergedMetadata()` 会以为能从索引取到，
