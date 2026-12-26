@@ -12,6 +12,7 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   id: "monikadesign",
   version: 1,
+  lang: "zh-CN",
   name: "Monikadesign",
   aka: ["MDU", "莫妮卡"],
   tags: ["动漫"],
@@ -237,6 +238,17 @@ export const siteMetadata: ISiteMetadata = {
     },
   ],
 
+  detail: {
+    ...SchemaMetadata.detail,
+    selectors: {
+      ...SchemaMetadata.detail!.selectors,
+      title: {
+        ...SchemaMetadata.detail!.selectors!.title,
+        selector: [".meta-wrapper > h1.text-center", "h1.torrent__name", "html > body > title"],
+      },
+    },
+  },
+
   userInfo: {
     ...SchemaMetadata.userInfo,
     selectors: {
@@ -329,7 +341,7 @@ export default class MonikaDesign extends Unit3D {
       },
       true,
     );
-    return this.getFieldData(document, this.metadata.userInfo?.selectors?.bonusPerHour!);
+    return this.getFieldData(document, this.metadata.userInfo!.selectors!.bonusPerHour!);
   }
 
   public override async getTorrentDownloadLink(torrent: ITorrent): Promise<string> {
@@ -341,7 +353,7 @@ export default class MonikaDesign extends Unit3D {
         url: downloadLink,
         responseType: "document",
       });
-      return this.getFieldData(detailDocument, this.metadata.search?.selectors?.link!);
+      return this.getFieldData(detailDocument, this.metadata.search!.selectors!.link!);
     }
 
     return downloadLink;

@@ -1,5 +1,5 @@
 import Sizzle from "sizzle";
-import { mergeWith, toMerged, omit } from "es-toolkit";
+import { mergeWith, toMerged } from "es-toolkit";
 import { set } from "es-toolkit/compat";
 
 import PrivateSite from "./AbstractPrivateSite";
@@ -11,7 +11,6 @@ import {
   type ILevelRequirement,
   type ISearchCategories,
   type ISearchInput,
-  type ISiteMetadata,
   type ITorrent,
   type ITorrentTag,
   type IUserInfo,
@@ -206,7 +205,7 @@ export const subTitleRemoveExtraElement =
  * - https://github.com/xiaomlove/nexusphp/blob/ee30a70cb9e81628ca6721883aaddab58f789891/app/Models/User.php#L61-L68
  * - https://github.com/xiaomlove/nexusphp/blob/ee30a70cb9e81628ca6721883aaddab58f789891/config/allconfig.php#L20-L51
  */
-export const xiaomloveDefaultUserLevelRequirements: ILevelRequirement[] = [
+export const xiaomloveDefaultUserLevelRequirements = [
   {
     id: 1,
     name: "Peasant",
@@ -348,11 +347,82 @@ export const xiaomloveDefaultUserLevelRequirements: ILevelRequirement[] = [
     nameAka: ["主管", "主管(Staff Leader)"],
     privilege: "网站主管，可以做任何事。",
   },
-];
+] as const satisfies readonly ILevelRequirement[];
 
-export const defaultUserLevelRequirements = xiaomloveDefaultUserLevelRequirements.map((level) => {
-  return omit(level, ["bonus"]);
-}) as ILevelRequirement[];
+/** 默认等级表里已定义的等级名，作为 `createUserLevelRequirements` 的字典键 */
+export type TDefaultUserLevelName = (typeof xiaomloveDefaultUserLevelRequirements)[number]["name"];
+
+/**
+ * `createUserLevelRequirements` 的字典值：
+ * - `string`：直接作为新的 `name`；
+ * - `string[]`：`[0]` 作为新的 `name`，其余作为别名；
+ * - `object`：按字段追加覆盖默认等级（`id`、`name` 不允许覆盖）。
+ */
+export type TDefaultUserLevelRequirementOverride = string | string[] | Omit<ILevelRequirement, "id" | "name">;
+
+/**
+ * 部分 NexusPHP 站点只改了等级名称、没有改升降级阈值，可用该助手函数在
+ * `xiaomloveDefaultUserLevelRequirements` 的基础上批量改名，而不必整张表抄一遍。
+ *
+ * - `string`：写入 `name`，原等级名保留到 `nameAka`；
+ * - `string[]`：`[0]` 写入 `name`，原等级名与数组里声明的所有名字（含 `[0]`）一并写入
+ *   `nameAka`（去重后），保证新旧称呼都能匹配 `levelId`；
+ * - `object`：以追加覆盖的形式合并（`{ ...默认等级, ...object }`）。
+ *
+ * @example
+ * ```ts
+ * levelRequirements: createUserLevelRequirements({
+ *   Peasant: "蜂卵",
+ *   User: ["工蜂", "Worker Bee"],
+ *   "Power User": { privilege: "本站的 Power User 特权说明" },
+ * }),
+ * ```
+ */
+export function createUserLevelRequirements(
+  overrideByName: Partial<Record<TDefaultUserLevelName, TDefaultUserLevelRequirementOverride>> = {},
+): ILevelRequirement[] {
+  return xiaomloveDefaultUserLevelRequirements.map((level): ILevelRequirement => {
+    const override = overrideByName[level.name];
+    if (override === undefined) {
+      return { ...level };
+    }
+
+    if (typeof override === "string") {
+      return { ...level, name: override, nameAka: [level.name] };
+    }
+
+    if (Array.isArray(override)) {
+      if (override.length === 0) {
+        return { ...level };
+      }
+      // 原等级名 + 数组声明的所有名字（含 [0]）都能匹配 levelId，重复的只保留一个
+      return { ...level, name: override[0], nameAka: [...new Set([level.name, ...override])] };
+    }
+
+    return { ...level, ...override };
+  });
+}
+
+/**
+ * `xiaomloveDefaultUserLevelRequirements` 去掉「做种积分（seed_points）」门槛后的版本。
+ *
+ * xiaomlove 的升级判定见 `include/cleanup.php` 的 `promotion()`：
+ *   `class = 上一级 AND downloaded >= X AND seed_points >= getMinSeedPoints(等级) AND uploaded/downloaded >= R AND added < …`
+ * 其中 `seed_points` 门槛默认是 40000/80000/150000/… （`app/Models/User.php` 的 `User::$classes` 的 `min_seed_points`），
+ * 站点可以在「站点设定 → 账号设定」里把各级 `{class}_min_seed_points` 改成 0 来取消该条件（此时 FAQ 里通常只剩
+ * 注册周数 + 下载量 + 分享率，`getMinSeedPoints()` 返回 0，SQL 恒真）。
+ *
+ * - 站点把各级 `{class}_min_seed_points` 置 0（升级只看注册时长 / 下载量 / 分享率）时用这份表；
+ * - 需要完整还原 xiaomlove 默认（含 seed_points 门槛）的站点，直接用 `xiaomloveDefaultUserLevelRequirements`。
+ */
+export const defaultUserLevelRequirements: ILevelRequirement[] = xiaomloveDefaultUserLevelRequirements.map(
+  (rawLevel) => {
+    // `xiaomloveDefaultUserLevelRequirements` 是 `as const` 的联合字面量类型，Peasant/User 两级没有 seedingBonus
+    // 字段，不能直接解构；先收敛回 ILevelRequirement 再剥离。下划线前缀表示该字段是刻意丢弃的。
+    const { seedingBonus: _dropped, ...level } = rawLevel as ILevelRequirement;
+    return level;
+  },
+);
 
 /**
  * NexusPHP 模板默认配置，对于大多数NPHP站点都通用
@@ -406,6 +476,8 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
         text: "",
         elementProcess: subTitleRemoveExtraElement(["a, span, img"], true),
       },
+      // Only present when the site enables "display cover on torrent list" for this search box
+      cover: { selector: "table.torrentname img.nexus-lazy-load", data: "src" },
       progress: {
         ...baseTitleQuery,
         elementProcess: (element) => {
@@ -463,7 +535,7 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
             } else {
               time = parseValidTimeString(time);
             }
-          } catch (e) {}
+          } catch {}
           return time as number;
         },
       },
@@ -491,14 +563,19 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
         },
         filters: [{ name: "extImdbId" }],
       },
+      // 优惠标签在上游（include/functions.php 的 get_torrent_promotion_append）有两套渲染，按用户偏好
+      // $CURUSER['appendpromotion'] 二选一：icon 模式出 <img class="pro_*">，word 模式出 <font class='*'>。
+      // 偏好默认 icon，但用户可改成 word；且详情页（public/details.php）是写死 word 的，所以两套都得认。
       tags: [
         { name: "H&R", selector: "img.hitandrun", color: "black" },
-        { name: "Free", selector: "img.pro_free", color: "blue" },
-        { name: "2xFree", selector: "img.pro_free2up", color: "green" },
-        { name: "2xUp", selector: "img.pro_2up", color: "lime" },
-        { name: "2x50%", selector: "img.pro_50pctdown2up", color: "light-green" },
-        { name: "30%", selector: "img.pro_30pctdown", color: "indigo" },
-        { name: "50%", selector: "img.pro_50pctdown", color: "deep-orange-darken-1" },
+        { name: "Free", selector: "img.pro_free, font.free", color: "blue" },
+        { name: "2xFree", selector: "img.pro_free2up, font.twoupfree", color: "green" },
+        { name: "2xUp", selector: "img.pro_2up, font.twoup", color: "lime" },
+        { name: "2x50%", selector: "img.pro_50pctdown2up, font.twouphalfdown", color: "light-green" },
+        { name: "30%", selector: "img.pro_30pctdown, font.thirtypercent", color: "indigo" },
+        { name: "50%", selector: "img.pro_50pctdown, font.halfdown", color: "deep-orange-darken-1" },
+        // 「热门」是选种标记（上游 picktype=hot），不是优惠，单独一条
+        { name: "Hot", selector: "font.hot", color: "yellow-lighten-1" },
       ],
     },
   },
@@ -518,8 +595,8 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
         switchFilters: {
           "h1#top": [
             (title: string) => {
-              // ^(.+?)   .+$
-              let titleMatch = title.match(/^(.+?) +.+$/);
+              // ^(.+?)\u00A0\u00A0\u00A0.+$
+              let titleMatch = title.match(/^(.+?)\u00A0+.+$/);
               if (titleMatch && titleMatch.length >= 2) {
                 return titleMatch[1].trim();
               }

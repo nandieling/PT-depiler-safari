@@ -23,9 +23,12 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "hhanclub",
   name: "憨憨",
-  aka: ["HHanClub"],
+  description: "HHanClub is a Chinese Private Torrent Tracker for General Releases.",
+  aka: ["HHanClub", "HHC"],
   tags: ["电影", "电视剧"],
   timezoneOffset: "+0800",
 
@@ -34,7 +37,8 @@ export const siteMetadata: ISiteMetadata = {
   type: "private",
   schema: "NexusPHP",
 
-  urls: ["uggcf://uunapyho.arg/"],
+  // 2026-12-16 add: 新增备用域名（rot13 写成 uggcf://uuna.pyho/）
+  urls: ["uggcf://uunapyho.arg/", "uggcf://uuna.pyho/"],
   legacyUrls: ["uggcf://uunapyho.gbc/"],
 
   officialGroupPattern: [/HHWEB/i],
@@ -386,7 +390,7 @@ export default class Hhanclub extends NexusPHP {
     // 从mybonus.php 页面，解析出 用户每小时获得憨豆无加成的部分 数值
     const baseSeedingBonusPerHour = this.getFieldData(
       dataDocument,
-      this.metadata.userInfo?.selectors?.seedingBonusPerHour!,
+      this.metadata.userInfo!.selectors!.seedingBonusPerHour!,
     );
 
     // 请求保重区结算日志页面，并解析出最近一次结算时获得的积分 数值

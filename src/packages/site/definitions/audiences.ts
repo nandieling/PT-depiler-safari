@@ -14,7 +14,7 @@ import NexusPHP, {
   CategorySpstate,
   SchemaMetadata,
 } from "../schemas/NexusPHP.ts";
-import { createDocument, parseSizeString, parseValidTimeString, rot13, tryToNumber } from "../utils";
+import { createDocument, definedFilters, parseSizeString, parseValidTimeString, rot13, tryToNumber } from "../utils";
 import { set } from "es-toolkit/compat";
 
 const AudiencesBaseLinkQuery: IElementQuery = {
@@ -31,6 +31,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "audiences",
   name: "Audiences",
   aka: ["观众", "人人人"],
@@ -107,7 +109,7 @@ export const siteMetadata: ISiteMetadata = {
   search: {
     ...SchemaMetadata.search,
     advanceKeywordParams: {
-      ...SchemaMetadata.search?.advanceKeywordParams!,
+      ...SchemaMetadata.search!.advanceKeywordParams!,
       douban: {
         requestConfigTransformer: ({ requestConfig: config }) => {
           set(config!, "params.search_area", 5); // params "&search_area=4"
@@ -219,7 +221,13 @@ export const siteMetadata: ISiteMetadata = {
           ".site-userbar__compact-tool--has-unread .site-userbar__compact-tool-badge--unread",
           "td[style*='background: red'] a[href*='messages.php']",
         ],
-        filters: [{ name: "parseNumber" }],
+        // 新版用户栏徽标格式为「总数/未读数」（如 8/1），只取斜杠后的未读数。
+        filters: [
+          (query: string | number) => {
+            const unreadMatch = String(query ?? "").match(/\/\s*(\d+)/);
+            return definedFilters.parseNumber(unreadMatch?.[1] ?? query);
+          },
+        ],
       },
       uploaded: {
         text: 0,

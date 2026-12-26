@@ -225,7 +225,7 @@ export default class UTorrent extends AbstractBittorrentClient<TorrentClientConf
       // 对 ut > 3.x 可以直接使用 action=getversion 的接口获取版本信息
       const { version: versionResp } = await this.request<VersionResponse>("getversion");
       version = `${versionResp.major_version}.${versionResp.minor_version}.${versionResp.tiny_version}(${versionResp.engine_version})`;
-    } catch (e) {
+    } catch {
       const { build } = await this.request("getsettings"); // 这里其实用任意的 action 都可以
       version = `2.x(${build})`; // 对ut 2.x 只能通过 build 字段来判断版本，无法区分 2.x 的具体小版本
     }
@@ -284,7 +284,7 @@ export default class UTorrent extends AbstractBittorrentClient<TorrentClientConf
       params.action = "add-file";
       const torrent = await getRemoteTorrentFile({
         url,
-        ...(options.localDownloadOption || {}),
+        ...options.localDownloadOption,
       });
 
       torrentInfoHash = torrent.info?.infoHash;
@@ -334,7 +334,8 @@ export default class UTorrent extends AbstractBittorrentClient<TorrentClientConf
 
     return req.torrents.map((torrent: TorrentData) => {
       const torrentState: number = torrent[1];
-      const progress: number = torrent[4] / 100;
+      // torrent[4] 为千分比（0-1000），换算为 CTorrent.progress 的 0-100 百分比
+      const progress: number = torrent[4] / 10;
       const done = progress >= 100;
       const isCompleted = progress >= 100;
 

@@ -5,6 +5,7 @@ import { type ISiteMetadata } from "../types";
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "zh-CN",
   id: "acgrip",
   name: "ACG.RIP",
   tags: ["动漫"],
@@ -42,7 +43,7 @@ export const siteMetadata: ISiteMetadata = {
 
   list: [
     {
-      urlPattern: ["/team/", "/user/", "/series/", "/page/", "rip/\\d+$", "/\?term="],
+      urlPattern: ["/team/", "/user/", "/series/", "/page/", "rip/\\d+$", "/?term="],
       excludeUrlPattern: ["/t/"],
       mergeSearchSelectors: true,
       selectors: {

@@ -34,8 +34,10 @@ const category: Record<number, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "cinemageddon",
   name: "Cinemageddon",
+  aka: ["CG"],
   description: "Cinemageddon is a Private Torrent Tracker for B-movies",
   tags: ["影视"],
   timezoneOffset: "-0700", // FIXME 按照 Jackett 的情况修正

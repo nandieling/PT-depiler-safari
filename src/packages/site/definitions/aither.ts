@@ -21,8 +21,10 @@ const profileCardValue = (keys: string[]): string[] =>
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "en-US",
   id: "aither",
   name: "Aither",
+  description: "Aither is a Private Torrent Tracker for Movies / TV / FANRES.",
   aka: ["ATH"],
   tags: ["影视"],
   timezoneOffset: "+0000",
@@ -149,6 +151,7 @@ export const siteMetadata: ISiteMetadata = {
     {
       id: 1,
       name: "Phobos",
+      ratio: 0.4,
       privilege: "4下载槽",
     },
     {

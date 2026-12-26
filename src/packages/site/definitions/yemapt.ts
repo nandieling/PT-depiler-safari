@@ -131,6 +131,7 @@ const sorterOrders = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "zh-CN",
   id: "yemapt",
   name: "YemaPT",
   description:
@@ -362,7 +363,7 @@ export default class YemaPT extends PrivateSite {
     checkLogin: boolean = true,
   ): Promise<AxiosResponse<T>> {
     axiosConfig.headers = {
-      ...(axiosConfig.headers ?? {}),
+      ...axiosConfig.headers,
       Authorization: this.userConfig.inputSetting!.token ?? "",
     };
 

@@ -11,6 +11,7 @@ import { ETorrentStatus, NoTorrentsError } from "../types";
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "en-US",
   id: "passthepopcorn",
   name: "PassThePopcorn",
   aka: ["PTP"],
@@ -21,6 +22,15 @@ export const siteMetadata: ISiteMetadata = {
   type: "private",
   schema: "Gazelle",
   urls: ["https://passthepopcorn.me/"],
+
+  noLoginAssert: {
+    matchSelectors: [
+      // 未登录时站点会直接返回 Gazelle 登录表单（URL 可能不变，无法靠 urlPatterns 判断）
+      "form#loginform",
+      "form[action*='login.php']",
+      "input#username[name='username']",
+    ],
+  },
 
   // 搜索分类
   category: [
@@ -133,6 +143,7 @@ export const siteMetadata: ISiteMetadata = {
           "bonus",
           "bonusPerHour",
           "joinTime", // Gazelle 基础项
+          "lastAccessAt",
           "seeding",
           "seedingSize",
           "uploads",
@@ -191,6 +202,15 @@ export const siteMetadata: ISiteMetadata = {
           return parseValidTimeString(query, ["MMM dd yyyy, HH:mm"]);
         },
       },
+      lastAccessAt: {
+        selector: [
+          "div.panel__heading:contains('Stats') + div.panel__body > ul.list > li:contains('Last Seen') > span",
+        ],
+        elementProcess: (element: HTMLElement) => {
+          const query = (element.getAttribute("title") || element.innerText).trim();
+          return parseValidTimeString(query, ["MMM dd yyyy, HH:mm"]);
+        },
+      },
       seeding: {
         selector: ["div.panel__heading:contains('Community') + div.panel__body > ul.list > li:contains('Seeding:')"],
         filters: [
@@ -225,17 +245,13 @@ export const siteMetadata: ISiteMetadata = {
   },
 
   levelRequirements: [
-    {
-      id: 1,
-      name: "User",
-      privilege: "Upload torrents. Download torrents",
-    },
+    { id: 1, name: "User", privilege: "Upload torrents. Download torrents" },
     {
       id: 2,
       name: "Member",
       interval: "P1W",
-      uploaded: "40GB",
-      ratio: 1.05,
+      uploaded: "40GiB",
+      ratio: 0.8,
       privilege: "Create requests. Hide username from peerlists. Download a .zip file of snatches on their profile",
     },
     {
@@ -243,7 +259,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Power User",
       nameAka: ["PU"],
       interval: "P4W",
-      uploaded: "80GB",
+      uploaded: "80GiB",
       ratio: 1.05,
       uploads: 1,
       isKept: true,
@@ -254,7 +270,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 4,
       name: "Elite",
       interval: "P10W",
-      uploaded: "500GB",
+      uploaded: "500GiB",
       ratio: 1.05,
       uploads: 50,
       isKept: true,
@@ -265,7 +281,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Torrent Master",
       nameAka: ["TM"],
       interval: "P16W",
-      uploaded: "1TB",
+      uploaded: "1TiB",
       ratio: 1.05,
       uploads: 200,
       isKept: true,
@@ -276,7 +292,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Torrent King",
       nameAka: ["TK"],
       interval: "P24W",
-      uploaded: "5TB",
+      uploaded: "5TiB",
       ratio: 1.05,
       uploads: 500,
       isKept: true,
@@ -288,7 +304,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Custom Class",
       nameAka: ["CC"],
       interval: "P36W",
-      uploaded: "10TB",
+      uploaded: "10TiB",
       ratio: 1.05,
       uploads: 1000,
       isKept: true,

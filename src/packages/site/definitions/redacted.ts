@@ -15,9 +15,11 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "en-US",
+
   id: "redacted",
   name: "Redacted",
-  aka: ["RED", "红"],
+  aka: ["RED", "红", "PassTheHeadPhones"],
   description: "Redacted is a music-focused private tracker",
   tags: ["音乐"],
   timezoneOffset: "+0000",
@@ -78,12 +80,6 @@ export const siteMetadata: ISiteMetadata = {
     ...SchemaMetadata.userInfo,
     selectors: {
       ...SchemaMetadata.userInfo.selectors!,
-      bonus: {
-        text: "N/A",
-      },
-      bonusPerHour: {
-        text: "N/A",
-      },
       // /ajax.php?action=community_stats
       seedingSize: {
         selector: ["response.seedingsize"],

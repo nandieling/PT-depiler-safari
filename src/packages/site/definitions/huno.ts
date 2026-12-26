@@ -108,6 +108,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 2,
+  lang: "en-US",
+
   id: "huno",
   name: "HUNO",
   description: "HAWKE-UNO IS A HAWKE-ONE SERVICE POWERED BY UNIT3D.",
@@ -364,36 +366,23 @@ export const siteMetadata: ISiteMetadata = {
   },
 
   levelRequirements: [
-    {
-      id: 1,
-      name: "Silent Sisters",
-      privilege: "Can download",
-    },
-    {
-      id: 2,
-      name: "Iron Fleet",
-      privilege: "Can upload; Can request",
-    },
+    { id: 1, name: "Silent Sisters", privilege: "Can download" },
+    { id: 2, name: "Iron Fleet", privilege: "Can upload; Can request" },
     {
       id: 3,
       name: "White Walkers",
       privilege: "RSS; IRC Server; IRC Announce; Upload API; Can apply for hawke-one Discord access",
     },
-    {
-      id: 4,
-      name: "Dothraki",
-      privilege: "Listed uploads; HnR immunity",
-    },
+    { id: 4, name: "Dothraki", privilege: "Listed uploads; HnR immunity" },
     {
       id: 5,
       name: "Unsullied",
-      privilege:
-        "Can invite; Can see peers; Trusted uploader; Worthy; hawke-one Discord invite; Unsullied on hawke-one Discord with added perks",
+      privilege: "Can invite; Can see peers; hawke-one Discord invite; Unsullied on hawke-one Discord with added perks",
     },
     {
       id: 6,
       name: "Targaryen",
-      privilege: "Internal; Custom branding; Targaryen on hawke-one Discord with added perks",
+      privilege: "Trusted uploader; Worthy; Internal; Custom branding; Targaryen on hawke-one Discord with added perks",
     },
   ],
 };
@@ -461,15 +450,6 @@ export default class Huno extends Unit3D {
       .filter(({ path }) => /audio|dub|language|media_language/i.test(path))
       .map(({ value }) => value)
       .join(" ");
-    const combinedText = [
-      titleText,
-      releaseTagText,
-      mediaLanguageText,
-      audioText,
-      subtitleText,
-      subtitleFieldText,
-      audioFieldText,
-    ].join(" ");
     const chineseLanguageRegex = /Chinese|Mandarin|Cantonese|中文|中字|简体|繁体|国语|国配|粤语|粤配/i;
 
     if (
@@ -530,7 +510,7 @@ export default class Huno extends Unit3D {
 
     // add token to headers
     axiosConfig.headers = {
-      ...(axiosConfig.headers ?? {}),
+      ...axiosConfig.headers,
       "X-Api-Token": token,
       origin: this.url,
     };

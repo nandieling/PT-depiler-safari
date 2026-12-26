@@ -25,6 +25,7 @@ const stripLeadingBracket = (raw: string): string =>
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "pornxlab",
   name: "PornXLab",
   description: "PornXLab is a Public tracker for 3X（公开成人向 BT 站，前身为 ptorrents，老域名见 legacyUrls）",
@@ -51,6 +52,7 @@ export const siteMetadata: ISiteMetadata = {
       rows: { selector: "div.image-container > div.image-wrapper" },
       // 每行只有一张缩略图，编号即种子内部 id（见 parseImageId）
       id: { selector: "img", attr: "src", filters: [parseImageId] },
+      cover: { selector: "img", attr: "src" },
       title: { selector: "a.overlay", filters: [stripLeadingBracket] },
       url: { selector: "a.overlay", attr: "href" },
       size: { selector: "div.catalog span.size", filters: [parseSizeString] },

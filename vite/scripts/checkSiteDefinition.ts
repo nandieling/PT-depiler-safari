@@ -466,6 +466,17 @@ function checkSiteDefinition(file: string, seenIds: Map<string, string>, knownSc
   }
   if (!getProp(meta, "urls")) errors.push(`${at(meta)}  缺少必填字段 \`urls\`（types/site.ts:86）`);
 
+  // 站点语言（效仿 Jackett 定义里的 language，如 zh-CN / en-US）
+  const langNode = getProp(meta, "lang");
+  if (!langNode) errors.push(`${at(meta)}  缺少必填字段 \`lang\`（站点语言 BCP 47 标签，如 "zh-CN" / "en-US"）`);
+  else {
+    const lang = asString(langNode);
+    if (lang === undefined) errors.push(`${at(langNode)}  lang 不是字符串字面量`);
+    else if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+      errors.push(`${at(langNode)}  lang "${lang}" 不是合法的 BCP 47 语言标签（如 zh-CN / en-US）`);
+    }
+  }
+
   const type = asString(getProp(meta, "type"));
   if (getProp(meta, "type") && type === undefined) errors.push(`${at(meta)}  type 不是字符串字面量`);
   else if (type !== undefined && type !== "private" && type !== "public") {
@@ -724,6 +735,57 @@ function checkSiteDefinition(file: string, seenIds: Map<string, string>, knownSc
     }
   }
 
+  // 13. 优惠信息双写警告：factor 与「可被 factor 派生」的优惠 tags 同时声明时，运行时会以 factor 为准重建 tags
+  // 注意：Freeload / 可退款 不属于倍率语义、不会被重建，所以不在下面的名单里（它们与 factor 共存是合法的）
+  const volumeFactorFields = new Set(["downloadVolumeFactor", "uploadVolumeFactor"]);
+  const promotionTagNames = new Set([
+    "NL.",
+    "Free",
+    "2xFree",
+    "2xUp",
+    "2x",
+    "1.5xUp",
+    "2x50%",
+    "25%",
+    "30%",
+    "35%",
+    "50%",
+    "70%",
+    "75%",
+  ]);
+  const visitPromotion = (node: ts.Node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      let factorNode: ts.Node | undefined;
+      let hasPromotionTag = false;
+
+      for (const prop of node.properties) {
+        if (!ts.isPropertyAssignment(prop)) continue;
+        const field = readName(prop.name);
+        if (field && volumeFactorFields.has(field)) factorNode = prop;
+        if (field !== "tags") continue;
+
+        const tagsNode = unwrap(prop.initializer);
+        if (!tagsNode || !ts.isArrayLiteralExpression(tagsNode)) continue;
+        hasPromotionTag = tagsNode.elements.some((element) => {
+          const tagObj = unwrap(element);
+          if (!tagObj || !ts.isObjectLiteralExpression(tagObj)) return false;
+          const name = asString(getProp(tagObj, "name"));
+          return name !== undefined && promotionTagNames.has(name);
+        });
+      }
+
+      if (factorNode && hasPromotionTag) {
+        warnings.push(
+          `${at(factorNode)}  同时声明了优惠 factor 与优惠 tags：运行时会以 factor 为准重建优惠标签` +
+            `（utils/promotion.ts 的 normalizeTorrentPromotion），手写的这几个 tags 会被覆盖，删掉它们即可`,
+        );
+      }
+    }
+
+    ts.forEachChild(node, visitPromotion);
+  };
+  visitPromotion(meta);
+
   return result;
 }
 
@@ -742,6 +804,7 @@ const DERIVED_ENTRY_KEYS = ["hasUserInputSettingMeta", "hasSearch", "hasUserInfo
 const metadataWithEveryField = {
   id: "check-site-metadata-index",
   name: "Check",
+  lang: "zh-CN",
   type: "private",
   schema: "NexusPHP",
   isDead: true,
@@ -767,7 +830,7 @@ export interface IMetadataIndexContractResult {
 /**
  * `INDEXED_METADATA_FIELDS` 与 `pickSiteMetadataIndexEntry()` 必须一致。
  *
- * 索引的**值**不可能漂移 —— 每次构建都从站点定义现算（见 `vite/plugin/generateSiteIndex.ts`），
+ * 索引的**值**不可能漂移 —— 每次构建都从站点定义现算（见 `vite/plugin/generateVirtualModule.ts`），
  * 没有需要提交的生成产物。唯一会漂的是这层「字段契约」：
  *
  *   · 名单里有、抽取函数没写 → `metadataStore.getSiteMergedMetadata()` 会以为能从索引取到，

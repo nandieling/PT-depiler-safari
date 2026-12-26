@@ -21,6 +21,7 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   id: "yuscene",
   version: 1,
+  lang: "en-US",
   name: "YUSCENE",
   aka: ["YS"],
   tags: ["综合"],
@@ -30,7 +31,6 @@ export const siteMetadata: ISiteMetadata = {
   schema: "Unit3D",
 
   urls: ["https://yu-scene.net/"],
-  favicon: "https://yu-scene.net/favicon.ico",
 
   category: [
     {

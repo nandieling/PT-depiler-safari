@@ -12,6 +12,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "en-US",
+
   id: "retroflix",
   name: "RetroFlix",
   aka: ["RF"],
@@ -150,7 +152,7 @@ export const siteMetadata: ISiteMetadata = {
             if (time) {
               time = parseValidTimeString(time as string);
             }
-          } catch (e) {}
+          } catch {}
           return time;
         },
       },

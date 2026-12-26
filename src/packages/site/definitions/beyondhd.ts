@@ -6,6 +6,7 @@ import type { AxiosRequestConfig, AxiosResponse } from "axios";
 
 import {
   EResultParseStatus,
+  ETorrentStatus,
   type ISearchInput,
   type ISiteMetadata,
   type IUserInfo,
@@ -17,8 +18,161 @@ import {
 import PrivateSite from "../schemas/AbstractPrivateSite.ts";
 import { buildCategoryOptionsFromList, convertIsoDurationToSeconds } from "../utils";
 
+// Beyond-HD 普通列表页（/torrents）与热门页（/torrents/popular）共用的 DOM 选择器
+const bhdListCommonSelectors: NonNullable<ISiteMetadata["list"]>[number]["selectors"] = {
+  keywords: {
+    selector: ":self",
+    elementProcess: (doc: Document) => {
+      const input =
+        doc.querySelector<HTMLInputElement>("form.form-torrent-search input[name='search']") ??
+        doc.querySelector<HTMLInputElement>("input#query");
+      const inputVal = input?.value?.trim();
+      if (inputVal) return inputVal;
+      try {
+        return new URL(doc.URL).searchParams.get("search")?.trim() ?? "";
+      } catch {
+        return "";
+      }
+    },
+  },
+  rows: { selector: "div.table-torrents table > tbody > tr:has(a.torrent-name)" },
+  id: {
+    selector: "a.torrent-name",
+    elementProcess: (el: HTMLAnchorElement) => {
+      const attrId = el.getAttribute("torrent")?.trim();
+      if (attrId && /^\d+$/.test(attrId)) return attrId;
+      const href = el.getAttribute("href")?.trim() ?? "";
+      const path = href.split(/[?#]/, 1)[0].replace(/\/+$/, "");
+      return path.match(/\.(\d+)$/)?.[1] || href;
+    },
+  },
+  title: { selector: "a.torrent-name" },
+  url: { selector: "a.torrent-name", attr: "href" },
+  link: { selector: "a[href*='/download/']", attr: "href" },
+  cover: {
+    selector: "img.torrent-poster-img-small",
+    attr: "src",
+    filters: [(src: string) => (src.includes("/img/person.png") ? "" : src)],
+  },
+  time: {
+    selector: "span.text-age",
+    filters: [
+      { name: "parseTTL" },
+      // 非标准相对时间解析失败时 parseTTL 返回原串，转为空串由基类删除 time，避免 parseTimeWithZone 抛错清空整页
+      (val: number | string) => (typeof val === "number" && Number.isFinite(val) ? val : ""),
+    ],
+  },
+  size: {
+    selector: "span.text-size",
+    filters: [{ name: "parseSize" }],
+  },
+  author: {
+    selector: ["span.font-smaller a.beta-link-hide", "span.font-smaller i.fa-user-secret"],
+    text: "N/A",
+    elementProcess: (el: HTMLElement) => (el.tagName === "A" ? el.textContent?.trim() || undefined : "ANONYMOUS"),
+  },
+  category: {
+    selector: "td[id^='resulttorrent'] i.torrent-icon",
+    attr: "title",
+    filters: [(title: string) => title.replace(/\s+Torrent$/i, "").trim()],
+  },
+  seeders: { selector: ["td.torrent-seeders span[title='Seeders']", "td.torrent-seeders"] },
+  leechers: { selector: ["td.torrent-leechers span[title='Leechers']", "td.torrent-leechers"] },
+  comments: {
+    selector: "span.commenttorrentbuttons span[id^='commenttorrentcount']",
+    filters: [{ name: "parseNumber" }],
+  },
+  status: {
+    // 实站核对：BHD 列表页状态图标位于末列直接子 <i>（绿苗 Seeding、粉红下箭头 Not Seeding=下载中、青勾 Snatched、灰叉 Not Snatched）
+    selector:
+      "td:last-child > i.fa-seedling, td:last-child > i.fa-arrow-down, td:last-child > i.fa-check[title='Snatched'], td:last-child > i.fa-times",
+    text: ETorrentStatus.unknown,
+    case: {
+      "i.fa-seedling": ETorrentStatus.seeding,
+      "i.fa-arrow-down": ETorrentStatus.downloading,
+      "i.fa-check[title='Snatched']": ETorrentStatus.completed,
+    },
+  },
+  progress: {
+    selector: "td:last-child > i.fa-seedling, td:last-child > i.fa-check[title='Snatched']",
+    text: 0,
+    case: {
+      "i.fa-seedling, i.fa-check[title='Snatched']": 100,
+    },
+  },
+  tags: [
+    {
+      name: "Free",
+      selector:
+        "span.meta-stat a[href*='free=1'], span.meta-stat a[href*='freeleech=1'], span.meta-stat a[href*='nl=1'], span.meta-stat i.fas.fa-star[title*='100%'], span.meta-stat i.fa-peace[title*='100% Free']",
+      color: "blue",
+    },
+    {
+      // Limited UL 仅表示免费下载且上传计分有上限，单独保留非 Free 名称的说明标签避免被 normalizeTorrentPromotion 折叠丢弃
+      name: "Limited UL",
+      selector: "span.meta-stat a[href*='nl=1'], span.meta-stat i.fa-peace[title*='100% Free']",
+      color: "blue-lighten-3",
+    },
+    {
+      name: "75%",
+      selector: "span.meta-stat a[href*='dl25=1'], span.meta-stat i.fas.fa-star[title*='25% Free']",
+      color: "lime-darken-3",
+    },
+    {
+      name: "50%",
+      selector: "span.meta-stat a[href*='dl50=1'], span.meta-stat i.fas.fa-star[title*='50% Free']",
+      color: "orange",
+    },
+    {
+      name: "25%",
+      selector: "span.meta-stat a[href*='dl75=1'], span.meta-stat i.fas.fa-star[title*='75% Free']",
+      color: "purple",
+    },
+    {
+      name: "可退款",
+      selector: "span.meta-stat a[href*='refund=1'], span.meta-stat i.fa-percentage[title='Refundable']",
+      color: "gray",
+    },
+    {
+      name: "Rescue",
+      selector: "span.meta-stat a[href*='rescue=1'], span.meta-stat i.fa-life-ring[title='Rescuable']",
+    },
+    {
+      name: "Rewind",
+      selector: "span.meta-stat a[href*='rewind=1'], span.meta-stat i.fa-popcorn[title='Rewind']",
+    },
+    {
+      name: "Reboot",
+      selector: "span.meta-stat a[href*='reboot=1'], span.meta-stat i.fa-redo[title='Rebootable']",
+    },
+    {
+      name: "完结",
+      selector: "a[href*='pack=1'], i.fa-tv-retro[title='TV Pack']",
+    },
+    {
+      // 注意：非匿名上传者的 span.font-smaller 也带 .badge-internal，限定在分类列 td[id^='resulttorrent'] 内的官标/Quality Seal
+      name: "官方",
+      selector:
+        "td[id^='resulttorrent'] span.badge-null.badge-internal, td[id^='resulttorrent'] i[title$='Quality Seal']",
+      color: "blue-darken-2",
+    },
+    {
+      name: "置顶",
+      selector: "td.bg-pinned, i.fa-thumbtack",
+      color: "red",
+    },
+    {
+      // BHD 全站实行 H&R 规则，借由 rows 必有的 a.torrent-name 标记，避免 `*` 全子树遍历
+      name: "H&R",
+      selector: "a.torrent-name",
+      color: "red",
+    },
+  ],
+};
+
 export const siteMetadata: ISiteMetadata = {
   version: 2,
+  lang: "en-US",
   id: "beyondhd",
   name: "BeyondHD",
   aka: ["BHD"],
@@ -215,8 +369,22 @@ export const siteMetadata: ISiteMetadata = {
     },
   },
 
-  // 该站种子列表页并不提供种子下载直链，且无法拼接获得
-  list: [],
+  list: [
+    {
+      // /torrents/popular 第 10 列为 Rank 而非完成数，单独匹配以省略 completed 字段
+      urlPattern: ["^https?://[^/?#]+/torrents/popular/?(?:[?#].*)?$"],
+      mergeSearchSelectors: false,
+      selectors: bhdListCommonSelectors,
+    },
+    {
+      urlPattern: ["^https?://[^/?#]+/torrents/?(?:[?#].*)?$"],
+      mergeSearchSelectors: false,
+      selectors: {
+        ...bhdListCommonSelectors,
+        completed: { selector: "td.torrent-completes span[title='Times Completed']" },
+      },
+    },
+  ],
 
   detail: {
     urlPattern: ["/torrents/(.+)\\.(\\d+)"],
@@ -357,7 +525,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Recruit",
       ratio: 0.25,
       privilege:
-        "Can Download; Can rescue 5 torrents per day until 25 pending completion; Members in this class are capped at receiving 1,000 BP in gifts/tips per member.",
+        "Can Download; Can rescue 256 GiB per day until 1024 GiB pending completion; Members in this class are capped at receiving 1,000 BP in gifts/tips per member.",
     },
     {
       id: 2,
@@ -368,7 +536,7 @@ export const siteMetadata: ISiteMetadata = {
       seedingTime: "P25D",
       snatches: 5,
       privilege:
-        "Can Request Reseeds; Can Request Torrents; Can Remove HNRs (with BP); Bypass Upload Moderation; Change Avatar;Can rescue 6 torrents per day until 30 pending completion.",
+        "Can Request Reseeds; Can Request Torrents; Can Remove HNRs (with BP); Bypass Upload Moderation; Change Avatar; Can rescue 256 GiB per day until 1024 GiB pending completion.",
     },
     {
       id: 3,
@@ -380,7 +548,7 @@ export const siteMetadata: ISiteMetadata = {
       seedingTime: "P8M10D",
       snatches: 25,
       privilege:
-        "View Workhouse; View Internals; View Staff; View Site Stats; Change Title; Change About; Change Signature; Can rescue 10 torrents per day until 30 pending completion.",
+        "View Workhouse; View Internals; View Staff; View Site Stats; Change Title; Change About; Change Signature; Can rescue 256 GiB per day until 1024 GiB pending completion.",
     },
     {
       id: 4,
@@ -392,7 +560,7 @@ export const siteMetadata: ISiteMetadata = {
       seedingTime: "P2Y20D",
       snatches: 50,
       privilege:
-        "Send Invites; View Torrent Peers; View Torrent History; Change Profile Cover; Can rescue 11 torrents per day until 33 pending completion.",
+        "Send Invites; View Torrent Peers; View Torrent History; Change Profile Cover; Can rescue 512 GiB per day until 2048 GiB pending completion.",
     },
     {
       id: 5,
@@ -404,7 +572,7 @@ export const siteMetadata: ISiteMetadata = {
       seedingTime: "P4Y11M",
       specialSeedingSize: "500GiB",
       snatches: 60,
-      privilege: "View Invite Forum; View Chat History; Can rescue 12 torrents per day until 36 pending completion.",
+      privilege: "View Invite Forum; View Chat History; Can rescue 512 GiB per day until 2048 GiB pending completion.",
     },
     {
       id: 6,
@@ -417,12 +585,12 @@ export const siteMetadata: ISiteMetadata = {
       specialSeedingSize: "2TiB",
       snatches: 75,
       privilege:
-        "Can rescue 15 torrents per day until 45 pending completion. Receive 2 FL token(s) for every 30 days this class is retained.",
+        "Can rescue 512 GiB per day until 2048 GiB pending completion. Receive 2 FL token(s) for every 30 days this class is retained.",
     },
     {
       id: 7,
       name: "Master",
-      ratio: 1.0,
+      ratio: 1,
       uploaded: "8TiB",
       interval: "P1Y",
       averageSeedingTime: "P60D",
@@ -430,7 +598,7 @@ export const siteMetadata: ISiteMetadata = {
       specialSeedingSize: "4TiB",
       snatches: 250,
       privilege:
-        "View Torrent Changes; View Movie / TV Edits; Can rescue 16 torrents per day until 48 pending completion. Receive 2 FL token(s) for every 30 days this class is retained. Receive 25% discount on all downloads.",
+        "View Torrent Changes; View Movie / TV Edits; Edit Movie / TV Details; Can rescue 768 GiB per day until 2048 GiB pending completion. Receive 2 FL token(s) for every 30 days this class is retained. Receive 25% discount on all downloads.",
     },
     {
       id: 8,
@@ -443,29 +611,43 @@ export const siteMetadata: ISiteMetadata = {
       specialSeedingSize: "8TiB",
       snatches: 500,
       privilege:
-        "Edit Movie / TV Details; Can rescue 20 torrents per day until 60 pending completion. Receive 2 FL token(s) for every 30 days this class is retained. Receive 50% discount on all downloads.",
+        "Can rescue 768 GiB per day until 3072 GiB pending completion. Receive 2 FL token(s) for every 30 days this class is retained. Receive 50% discount on all downloads.",
     },
     {
       id: 9,
       name: "Emperor",
       ratio: 4,
       uploaded: "96TiB",
-      download: "24TiB",
+      downloaded: "24TiB",
       interval: "P5Y",
       averageSeedingTime: "P180D",
-      seedingTime: "P123Y3M15D",
+      seedingTime: "P10000Y",
       specialSeedingSize: "48TiB",
       snatches: 10000,
       privilege:
-        "Can rescue 40 torrents per day until 120 pending completion. Receive 5 FL token(s) for every 30 days this class is retained. Receive 1 invite(s) for every 30 days this class is retained. Receive 100% discount on all downloads.",
+        "Can rescue 2048 GiB per day until 8192 GiB pending completion. Receive 5 FL token(s) for every 30 days this class is retained. Receive 1 invite(s) for every 30 days this class is retained. Receive 100% discount on all downloads.",
     },
-    // Special Classes Overview
-    { id: 100, name: "Pirater", groupType: "vip" },
+    {
+      id: 100,
+      name: "Pirate",
+      groupType: "vip",
+      privilege:
+        "Bypass Upload Check; Members in this class and above can rescue 1024 GiB per day until 4096 GiB pending completion; Members in this class and above are immune from auto inactivity pruning.",
+    },
     { id: 101, name: "Celebrity", groupType: "vip" },
     { id: 102, name: "Legend", groupType: "vip" },
-    { id: 103, name: "Uploader", groupType: "vip" },
-    { id: 104, name: "Internal", groupType: "vip" },
-    // Staff Classes
+    {
+      id: 103,
+      name: "Uploader",
+      groupType: "vip",
+      privilege: "HNR Immune; Receive 100% discount on all downloads.",
+    },
+    {
+      id: 104,
+      name: "Internal",
+      groupType: "vip",
+      privilege: "HNR Immune; Receive 100% discount on all downloads.",
+    },
     { id: 200, name: "Moderator", groupType: "manager" },
     { id: 201, name: "Bot", groupType: "manager" },
     { id: 202, name: "SysOp", groupType: "manager" },
@@ -594,7 +776,7 @@ export default class BeyondHD extends PrivateSite {
   protected async getUserBaseInfoFromSite(): Promise<Partial<IUserInfo>> {
     const { data: dataDocument } = await this.request<Document>({ url: "/", responseType: "document" }, true);
 
-    return this.getFieldsData(dataDocument, this.metadata.userInfo?.selectors!, ["id", "name"]) as Partial<IUserInfo>;
+    return this.getFieldsData(dataDocument, this.metadata.userInfo!.selectors!, ["id", "name"]) as Partial<IUserInfo>;
   }
 
   protected async getUserExtendInfoFromDetails(userName: string, userId: string): Promise<Partial<IUserInfo>> {
@@ -605,15 +787,15 @@ export default class BeyondHD extends PrivateSite {
 
     return this.getFieldsData(
       dataDocument,
-      this.metadata.userInfo?.selectors!,
-      Object.keys(omit(this.metadata.userInfo?.selectors!, ["id", "name"])),
+      this.metadata.userInfo!.selectors!,
+      Object.keys(omit(this.metadata.userInfo!.selectors!, ["id", "name"])),
     ) as Partial<IUserInfo>;
   }
 
   protected async getBonusPerHourFromBonus(): Promise<Partial<IUserInfo>> {
     const { data: dataDocument } = await this.request<Document>({ url: "/bp", responseType: "document" });
 
-    return this.getFieldsData(dataDocument, this.metadata.userInfo?.selectors!, ["bonusPerHour"]) as Partial<IUserInfo>;
+    return this.getFieldsData(dataDocument, this.metadata.userInfo!.selectors!, ["bonusPerHour"]) as Partial<IUserInfo>;
   }
 
   public override async request<T>(axiosConfig: AxiosRequestConfig, checkLogin = true): Promise<AxiosResponse<T>> {
@@ -639,9 +821,13 @@ export default class BeyondHD extends PrivateSite {
 
   protected override parseTorrentRowForTags(
     torrent: Partial<ITorrent>,
-    row: IBhdRawTorrent,
+    row: Element | IBhdRawTorrent,
     searchConfig: ISearchInput,
   ): Partial<ITorrent> {
+    if (row instanceof Element) {
+      return super.parseTorrentRowForTags(torrent, row, searchConfig);
+    }
+
     const tags: ITorrentTag[] = [];
 
     const statusTags: Record<string, { name: string; color?: string }> = {
@@ -649,8 +835,7 @@ export default class BeyondHD extends PrivateSite {
       promo25: { name: "75%", color: "lime-darken-3" },
       promo50: { name: "50%", color: "orange" },
       promo75: { name: "25%", color: "purple" },
-      freeleech: { name: "Freeleech", color: "blue" },
-      limited: { name: "Freeleech(UL)", color: "blue-lighten-3" },
+      freeleech: { name: "Free", color: "blue" },
       rewind: { name: "Rewind" },
       refund: { name: "Refund" },
       rescue: { name: "Rescue" },
@@ -662,6 +847,10 @@ export default class BeyondHD extends PrivateSite {
       if (key in row && (row as Record<string, any>)[key] === 1) {
         tags.push(statusTags[key as keyof typeof statusTags]);
       }
+    }
+
+    if (row.limited === 1) {
+      tags.push({ name: "Free", color: "blue" }, { name: "Limited UL", color: "blue-lighten-3" });
     }
 
     // TODO: 增加更多中文化tag，与NPHP体验一致

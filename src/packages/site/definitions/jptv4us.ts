@@ -9,7 +9,10 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   id: "jptv4us",
   version: 1,
+  lang: "en-US",
   name: "JPTV4us",
+  aka: ["JPTV4"],
+  description: "JPTV4us is a Japanese Private Torrent Tracker for Movies / TV / Music / General.",
   tags: ["综合"],
   timezoneOffset: "+0000",
 

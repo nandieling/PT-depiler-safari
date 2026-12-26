@@ -20,6 +20,7 @@ const categoryMap: Record<string, number> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "bibliotik",
   name: "Bibliotik",
   aka: ["BiB"],
@@ -188,7 +189,6 @@ export const siteMetadata: ISiteMetadata = {
             attr: "datetime",
             filters: [{ name: "parseTime" }],
           },
-          bonus: { text: "N/A" },
         },
       },
     ],

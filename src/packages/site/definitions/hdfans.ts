@@ -10,10 +10,11 @@ import { parseSectionedHitAndRunElement, SchemaMetadata } from "../schemas/Nexus
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "zh-CN",
 
   id: "hdfans",
   name: "HDFans",
-  aka: ["红豆饭"],
+  aka: ["红豆饭", "HDF"],
   description: "与志同道合之人前行 分享更多值得珍藏的资源",
   tags: ["综合", "影视"],
   timezoneOffset: "+0800",

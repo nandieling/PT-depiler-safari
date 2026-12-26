@@ -4,7 +4,6 @@
  * @Issue https://github.com/pt-plugins/PT-depiler/issues/143
  */
 import type { ISiteMetadata } from "../types";
-import PrivateSite from "../schemas/AbstractPrivateSite";
 
 // 站点分类非常多（U-232/AEON 系），此处只列出常用的影视主分类；其余分类可由用户在站点内筛选
 const categoryMap: Record<number, string> = {
@@ -67,6 +66,7 @@ const categoryMap: Record<number, string> = {
 export const siteMetadata: ISiteMetadata = {
   id: "bwtorrents",
   version: 1,
+  lang: "en-US",
   name: "BWT",
   aka: ["BwTorrents"],
   description: "BwTorrents (BWT) is an INDIAN Private Torrent Tracker for MOVIES / TV",
@@ -205,8 +205,21 @@ export const siteMetadata: ISiteMetadata = {
   },
 
   levelRequirements: [
-    { id: 1, name: "User" },
-    { id: 2, name: "Power User" },
-    { id: 3, name: "VIP" },
+    { id: 1, name: "User", privilege: "The default class of new members." },
+    {
+      id: 2,
+      name: "Power User",
+      interval: "P4W",
+      uploaded: "25GB",
+      ratio: 1.05,
+      privilege:
+        "Must have been a member for at least 4 weeks, have uploaded at least 25GB and have a ratio at or above 1.05. Automatically demoted if ratio drops below 0.95 at any time.",
+    },
+    {
+      id: 3,
+      name: "VIP",
+      privilege:
+        "Same privileges as Power User and is considered an Elite Member of BwTorrents. Immune to automatic demotion.",
+    },
   ],
 };

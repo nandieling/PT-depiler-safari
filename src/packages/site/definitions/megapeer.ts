@@ -54,6 +54,7 @@ function parseRuDetailTime(raw: string): number {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "ru-RU",
   id: "megapeer",
   name: "MegaPeer",
   aka: ["MegaPeer.vip"],
@@ -79,7 +80,7 @@ export const siteMetadata: ISiteMetadata = {
     // 站点在关键词为空时直接返回 404，Jackett 的做法是回落到「当前年份」作为关键词
     requestConfigTransformer: ({ keywords, requestConfig }) => {
       if (!keywords) {
-        requestConfig!.params = { ...(requestConfig!.params ?? {}), search: String(new Date().getFullYear()) };
+        requestConfig!.params = { ...requestConfig!.params, search: String(new Date().getFullYear()) };
       }
       return requestConfig!;
     },

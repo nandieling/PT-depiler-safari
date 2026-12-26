@@ -92,9 +92,12 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "hdhome",
   name: "HDHome",
-  aka: ["家园"],
+  description: "HDHome is a Chinese Private Torrent Tracker for HD Content.",
+  aka: ["家园", "HDH", "HDBiger"],
   tags: ["影视", "综合"],
   collaborator: ["tongyifan", "yuanyiwei", "Rhilip"],
 
@@ -386,7 +389,7 @@ export const siteMetadata: ISiteMetadata = {
       },
     },
     donorConfig: {
-      ...SchemaMetadata.userInfo.donorConfig,
+      isAccountKept: true, // 黄星用户永久保号
       bonusPerHourMultiplier: 1, // selector 已能正确选中加倍后的时魔
     },
   },

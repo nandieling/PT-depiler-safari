@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig, AxiosResponse } from "axios";
 import urlJoin from "url-join";
 import { omit, toMerged } from "es-toolkit";
 import { get } from "es-toolkit/compat";
@@ -7,7 +8,6 @@ import {
   type TSchemaMetadata,
   ETorrentStatus,
   EResultParseStatus,
-  type ISiteMetadata,
   type IUserInfo,
   NeedLoginError,
   NoUserInputError,
@@ -67,6 +67,40 @@ export function pickAttr<T>(row: object, key: string, fallback?: T): T {
 
   return fallback as T;
 }
+
+/**
+ * UNIT3D `/api/torrents/filter` 返回行里与促销/发布相关的公共字段。
+ * 行内字段既可能挂在 `attributes` 下，也可能被拍平到顶层（两种都声明，配合 pick 使用）。
+ * 各站点定义在此之上按需扩展即可，不必再各写一份。
+ */
+export interface IUnit3DRawTorrent {
+  attributes?: {
+    freeleech?: string;
+    double_upload?: boolean;
+    featured?: boolean;
+    internal?: boolean;
+  };
+  freeleech?: string;
+  double_upload?: boolean;
+  featured?: boolean;
+  internal?: boolean;
+  [key: string]: unknown;
+}
+
+/**
+ * UNIT3D 的 `freeleech` 字段是「免费比例」（0~100，100 = 全免），下载计费比例 = 1 - free%。
+ * 依据 UNIT3D 源码：
+ *  - `App\Jobs\ProcessAnnounce`：`creditedDownloadedDelta = $downloadedDelta * (100 - min(100, $torrent->percentFree)) / 100`
+ *  - `App\Services\Unit3dAnnounce::addTorrent`：`download_factor => max(0, 100 - $torrent->free)`
+ * 与 Jackett 的 Unit3D API 定义一致（如 `aither-api.yml`：25% → 0.75、75% → 0.25、100% → 0、featured → 0/2）。
+ */
+export const freeleechFactorMap: Record<string, number> = {
+  "0%": 1,
+  "100%": 0,
+  "75%": 0.25,
+  "50%": 0.5,
+  "25%": 0.75,
+};
 
 export const CategoryFree: ISearchCategories = {
   name: "Buff",
@@ -163,6 +197,12 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
       subTitle: {
         text: "", // Unit3D 并不在种子列表页显示副标题，或者说他们就没有副标题的设计
       },
+      // Only present when the user enables show_poster; missing posters fall back to a via.placeholder.com image
+      cover: {
+        selector: "img.torrent-search--list__poster-img",
+        attr: "src",
+        filters: [(src: string) => (src.includes("via.placeholder.com") ? "" : src)],
+      },
       url: {
         selector: ["a.view-torrent", "a.torrent-search--list__name"],
         attr: "href",
@@ -241,21 +281,31 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
         filters: [{ name: "parseNumber" }], // 空值返回 0
       },
 
+      // refs: https://github.com/HDInnovations/UNIT3D/commit/88dd691716de270bd6738c3b911601a0dd3ff905
       status: {
-        selector: ["span.torrent-icons > i.torrent-icons"],
+        selector: [
+          "td.torrent-activity-indicator--seeding",
+          "td.torrent-activity-indicator--leeching",
+          "td.torrent-activity-indicator--completed",
+          "span.torrent-icons > i.torrent-icons",
+        ],
         text: ETorrentStatus.unknown,
         case: {
-          "i.fa-arrow-circle-up": ETorrentStatus.seeding, // 做种!
-          "i.fa-arrow-circle-down": ETorrentStatus.downloading, // 吸血!
+          "td.torrent-activity-indicator--seeding, i.fa-arrow-circle-up": ETorrentStatus.seeding, // 做种!
+          "td.torrent-activity-indicator--leeching, i.fa-arrow-circle-down": ETorrentStatus.downloading, // 吸血!
           "i.fa-do-not-enter": ETorrentStatus.inactive, // 未完成!
-          "i.fa-thumbs-down": ETorrentStatus.completed, // 撤种!
+          "td.torrent-activity-indicator--completed, i.fa-thumbs-down": ETorrentStatus.completed, // 撤种!
         },
       },
       progress: {
-        selector: ["span.torrent-icons > i.torrent-icons"],
+        selector: [
+          "td.torrent-activity-indicator--seeding",
+          "td.torrent-activity-indicator--completed",
+          "span.torrent-icons > i.torrent-icons",
+        ],
         text: 0,
         case: {
-          "i.fa-arrow-circle-up, i.fa-thumbs-down": 100,
+          "td.torrent-activity-indicator--seeding, td.torrent-activity-indicator--completed, i.fa-arrow-circle-up, i.fa-thumbs-down": 100,
         },
       },
       tags: [
@@ -271,10 +321,15 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
             "i.fa-gem.text-green, i.fa-chevron-double-up, i.torrent-icons__double-upload, i.torrent-icons__featured, i[title*='Double Upload'], i[title*='Featured'], span[title*='feature'], i[data-original-title*='Double Upload'], i[data-original-title*='Featured']",
           color: "lime",
         },
+        // UNIT3D 的 freeleech 是「免费比例」（DB 0~100，100 = 全免）：
+        // ProcessAnnounce 里 creditedDownloadedDelta = downloadedDelta * (100 - free) / 100，
+        // Unit3dAnnounce 里 download_factor = max(0, 100 - free)。
+        // 所以图标标题里的 "75% Free" 实际按 25% 计费；标签名沿用本仓库的「计费比例」口径：
+        // 75% Free → "25%"，50% Free → "50%"，25% Free → "75%"。
         {
-          name: "75%",
+          name: "25%",
           selector: "i[title*='75%'], span[title*='75%']",
-          color: "lime-darken-3",
+          color: "purple",
         },
         {
           name: "50%",
@@ -282,9 +337,9 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
           color: "deep-orange-darken-1",
         },
         {
-          name: "25%",
+          name: "75%",
           selector: "i[title*='25%'], span[title*='25%']",
-          color: "blue",
+          color: "lime-darken-3",
         },
         {
           name: "置顶",
@@ -322,7 +377,7 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
 
   list: [
     {
-      urlPattern: ["/torrents(?:/?$|\\?\[\^/\]*$)"],
+      urlPattern: ["/torrents(?:/?$|\\?[^/]*$)"],
       excludeUrlPattern: ["/torrents?view=card", "/torrents?view=grouped", "/torrents?view=poster"],
     },
     {
@@ -420,7 +475,7 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
         filters: [
           (query: string) => {
             // match '/users/{name}' where {name} can be followed by a '/' or end of string
-            const queryMatch = query.match(/users\/([^\/]+)(?:\/|$)/);
+            const queryMatch = query.match(/users\/([^/]+)(?:\/|$)/);
             return queryMatch && queryMatch.length >= 2 ? queryMatch[1] : "";
           },
         ],
@@ -554,6 +609,44 @@ export const SchemaMetadata: TSchemaMetadata<TMetadataKeys> = {
 };
 
 export default class Unit3D extends PrivateSite {
+  /**
+   * UNIT3D 的 `/api/` 路由挂在 Laravel `auth:api` 下，需要个人 API Key（Bearer）。
+   * 仅对 `/api/` 请求附带凭据（不向 HTML 页面或下载跳转泄露），并按
+   * `userInputSettingMeta` 中 API Key 字段（`token` / `apikey` / `apiKey`）的 `required`
+   * 决定缺失时是抛 `NoUserInputError` 还是跳过（供 `concertos` 这类 HTML 回退站使用）。
+   */
+  public override async request<T>(
+    axiosConfig: AxiosRequestConfig,
+    checkLogin: boolean = true,
+  ): Promise<AxiosResponse<T>> {
+    const headers = axiosConfig.headers as Record<string, unknown> | undefined;
+    // 若站点自定义类已自行注入认证头（如 huno 的 X-Api-Token），不覆盖也不重复附带 Bearer。
+    const hasCustomAuth =
+      !!headers && Object.keys(headers).some((key) => ["authorization", "x-api-token"].includes(key.toLowerCase()));
+    if ((axiosConfig.url ?? "").includes("/api/") && !hasCustomAuth) {
+      const keySetting = this.metadata.userInputSettingMeta?.find((item) =>
+        (["token", "apikey", "apiKey"] as string[]).includes(item.name),
+      );
+      if (keySetting) {
+        const apiKey = String(this.userConfig.inputSetting?.[keySetting.name] ?? "").trim();
+        if (!apiKey) {
+          if (keySetting.required) {
+            throw new NoUserInputError(keySetting.label || "API Key");
+          }
+        } else {
+          axiosConfig.headers = {
+            ...axiosConfig.headers,
+            Authorization: `Bearer ${apiKey}`,
+            Accept: "application/json",
+            origin: this.url,
+          };
+        }
+      }
+    }
+
+    return super.request<T>(axiosConfig, checkLogin);
+  }
+
   // 可能会出现匹配到多个优惠 tag 的情况（比如站免），二次处理以只保留最高优惠类型 tag
   protected override parseTorrentRowForTags(
     torrent: Partial<ITorrent>,
@@ -562,11 +655,13 @@ export default class Unit3D extends PrivateSite {
   ): Partial<ITorrent> {
     const torrents = super.parseTorrentRowForTags(torrent, row, searchConfig);
 
+    // 同一行可能同时命中多个优惠图标，只保留最强的一个。
+    // 数值是「免费比例」（越大越优惠）：Free = 100% 免费，标签 "25%" = 按 25% 计费 = 75% 免费。
     const discountType: Record<string, number> = {
       Free: 100,
-      "75%": 75,
+      "25%": 75,
       "50%": 50,
-      "25%": 25,
+      "75%": 25,
     };
 
     if (Array.isArray(torrents.tags)) {
@@ -675,8 +770,8 @@ export default class Unit3D extends PrivateSite {
 
     return this.getFieldsData(
       userDetailDocument,
-      this.metadata.userInfo?.selectors!,
-      Object.keys(omit(this.metadata.userInfo?.selectors!, ["name"])),
+      this.metadata.userInfo!.selectors!,
+      Object.keys(omit(this.metadata.userInfo!.selectors!, ["name"])),
     ) as Partial<IUserInfo>;
   }
 
@@ -688,7 +783,7 @@ export default class Unit3D extends PrivateSite {
       },
       true,
     );
-    return this.getFieldData(document, this.metadata.userInfo?.selectors?.bonusPerHour!);
+    return this.getFieldData(document, this.metadata.userInfo!.selectors!.bonusPerHour!);
   }
 
   public override async getTorrentDownloadLink(torrent: ITorrent): Promise<string> {

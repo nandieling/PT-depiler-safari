@@ -10,9 +10,11 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "hdtime",
   name: "HDTime",
-  aka: ["时间", "时光"],
+  aka: ["时间", "时光", "HDT"],
   description: "HDTime, time to forever!",
   tags: ["影视", "综合"],
 
@@ -44,12 +46,26 @@ export const siteMetadata: ISiteMetadata = {
     },
   ],
 
+  userInfo: {
+    ...SchemaMetadata.userInfo,
+    /**
+     * HDTime 的 /index.php 会被 Cloudflare 拦截，返回「系统维护中」页面，导致默认流程拿不到用户 id。
+     * 这里把默认流程第一步（获取 id）换成 /messages.php：它同样带 #info_block（内含当前用户的
+     * userdetails.php?id=xxx 链接，`baseUserIdSelector` 可直接取出 id），且不像无 id 的
+     * /userdetails.php 那样会在站点系统日志里留下访问记录。其余步骤保持不变。
+     * refs: https://github.com/pt-plugins/PT-depiler/issues/1701
+     */
+    process: (SchemaMetadata.userInfo.process ?? []).map((step, index) =>
+      index === 0 ? { ...step, requestConfig: { ...step.requestConfig, url: "/messages.php" } } : step,
+    ),
+  },
+
   levelRequirements: [
     {
       id: 1,
       name: "User",
       nameAka: ["未烧"],
-      privilege: `新用户的默认级别。`,
+      privilege: "新用户的默认级别。",
     },
     {
       id: 2,
@@ -60,15 +76,14 @@ export const siteMetadata: ISiteMetadata = {
       ratio: 1.05,
       seedingBonus: 40000,
       privilege:
-        "得到一个邀请名额；可以直接发布种子；可以查看NFO文档；可以查看用户列表；可以请求续种； 可以发送邀请；" +
-        ' 可以查看排行榜；可以查看其它用户的种子历史(如果用户隐私等级未设置为"强")； 可以删除自己上传的字幕。',
+        '得到一个邀请名额；可以直接发布种子；可以查看NFO文档；可以查看用户列表；可以请求续种； 可以发送邀请； 可以查看排行榜；可以查看其它用户的种子历史(如果用户隐私等级未设置为"强")； 可以删除自己上传的字幕。',
     },
     {
       id: 3,
       name: "Elite User",
       nameAka: ["发热"],
       interval: "P8W",
-      downloaded: "150GB",
+      downloaded: "120GB",
       ratio: 1.55,
       seedingBonus: 80000,
       privilege: "Elite User及以上用户封存账号后不会被删除。",
@@ -78,7 +93,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Crazy User",
       nameAka: ["低烧"],
       interval: "P15W",
-      downloaded: "500GB",
+      downloaded: "300GB",
       ratio: 2.05,
       seedingBonus: 150000,
       privilege: "得到两个邀请名额；可以在做种/下载/发布的时候选择匿名模式。",
@@ -88,7 +103,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Insane User",
       nameAka: ["中烧"],
       interval: "P25W",
-      downloaded: "750GB",
+      downloaded: "500GB",
       ratio: 2.55,
       seedingBonus: 250000,
       privilege: "可以查看普通日志。",
@@ -98,7 +113,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Veteran User",
       nameAka: ["高烧"],
       interval: "P40W",
-      downloaded: "1.5TB",
+      downloaded: "750GB",
       ratio: 3.05,
       seedingBonus: 400000,
       isKept: true,
@@ -110,7 +125,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Extreme User",
       nameAka: ["烧糊涂"],
       interval: "P60W",
-      downloaded: "3TB",
+      downloaded: "1TB",
       ratio: 3.55,
       seedingBonus: 600000,
       isKept: true,
@@ -121,7 +136,7 @@ export const siteMetadata: ISiteMetadata = {
       name: "Ultimate User",
       nameAka: ["走火入魔"],
       interval: "P80W",
-      downloaded: "5TB",
+      downloaded: "1.5TB",
       ratio: 4.05,
       seedingBonus: 800000,
       isKept: true,
@@ -129,10 +144,10 @@ export const siteMetadata: ISiteMetadata = {
     },
     {
       id: 9,
-      name: "HDtime Master",
+      name: "Nexus Master",
       nameAka: ["骨灰"],
       interval: "P100W",
-      downloaded: "10TB",
+      downloaded: "3TB",
       ratio: 4.55,
       seedingBonus: 1000000,
       isKept: true,

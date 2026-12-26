@@ -9,8 +9,10 @@ import { CategoryFree, SchemaMetadata } from "../schemas/Unit3D.ts";
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "en-US",
   id: "cinematik",
   name: "Cinematik",
+  description: "Cinematik is a Private Torrent Tracker for classic, art-house and rare films.",
   aka: ["tik"],
   tags: ["影视,原盘"],
   timezoneOffset: "+0000",
@@ -22,11 +24,7 @@ export const siteMetadata: ISiteMetadata = {
   urls: ["uggcf://pvarzngvx.arg/"],
 
   levelRequirements: [
-    {
-      id: 1,
-      name: "User",
-      privilege: "2下载槽",
-    },
+    { id: 1, name: "User", privilege: "2下载槽" },
     {
       id: 2,
       name: "CineNovice",
@@ -83,7 +81,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P90D",
       averageSeedingTime: "P90D",
       seedingSize: "20TiB",
-      privilege: "1000下载槽 访问邀请区 发送邀请 免疫HR 双倍上传 可以访问FilmArchivist论坛",
+      privilege: "100下载槽 访问邀请区 发送邀请 免疫自动HnR警告 双倍上传 可以访问FilmArchivist论坛",
     },
   ],
 

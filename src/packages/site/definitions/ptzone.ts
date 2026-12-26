@@ -11,8 +11,11 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "ptzone",
   name: "PTzone",
+  aka: ["PTZ"],
   description: "分享地带！",
   tags: ["影视", "综合"],
   timezoneOffset: "+0800",

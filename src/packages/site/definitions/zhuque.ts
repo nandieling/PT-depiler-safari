@@ -66,6 +66,7 @@ const tagsMap: Record<number, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "zh-CN",
   id: "zhuque",
   name: "朱雀",
   aka: ["Zhuque"],
@@ -259,7 +260,7 @@ export default class Zhuque extends PrivateSite {
   ): Promise<AxiosResponse<T>> {
     // 在请求的 headers 中添加 csrfToken
     axiosConfig.headers = {
-      ...(axiosConfig.headers ?? {}),
+      ...axiosConfig.headers,
       "x-csrf-token": (await this.getCsrfToken()) ?? "",
     };
     return super.request<T>(axiosConfig, checkLogin);

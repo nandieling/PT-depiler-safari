@@ -4,9 +4,11 @@ import { CategoryInclbookmarked, CategoryIncldead, CategorySpstate, SchemaMetada
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "zh-CN",
 
   id: "lemonhdnet",
   name: "柠檬不甜",
+  aka: ["LHD", "LemonHD", "LeagueHD"],
   description: "柠檬不甜",
   tags: ["综合"],
   timezoneOffset: "+0800",

@@ -3,13 +3,15 @@
  * @PDSDefinitions https://github.com/mantou568/pre-dessert-sites/blob/main/site_config/sites/clearjav.json
  */
 import { type ISiteMetadata } from "../types";
-import { CategoryFree, SchemaMetadata } from "../schemas/Unit3D";
+import { SchemaMetadata } from "../schemas/Unit3D";
 
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "en-US",
   id: "clearjav",
   name: "ClearJAV",
+  aka: ["CJAV"],
   tags: ["成人", "xxx"],
   timezoneOffset: "+0200",
   collaborator: ["Jamyiz"],
