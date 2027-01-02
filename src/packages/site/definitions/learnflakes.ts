@@ -42,8 +42,10 @@ const categoryMap: Record<number, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "learnflakes",
   name: "LearnFlakes",
+  aka: ["LF"],
   description:
     "LearnFlakes is a Private Torrent Tracker for CERTIFICATE / TRAINING E-LEARNING（IT 认证与在线培训课程）",
   tags: ["学习"],
@@ -143,7 +145,7 @@ export const siteMetadata: ISiteMetadata = {
         requestConfig: { url: "/" },
         assertion: { id: "params.memberid" },
         requestConfigTransformer: (config, lastUserInfo: any) => {
-          config.params = { ...(config.params ?? {}), p: "profile", pid: 18, memberid: lastUserInfo.id };
+          config.params = { ...config.params, p: "profile", pid: 18, memberid: lastUserInfo.id };
           return config;
         },
         selectors: {

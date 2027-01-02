@@ -32,8 +32,10 @@ const makeSelector = (className: string, fallback?: string[]): string[] => {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "zh-CN",
   id: "hdroute",
   name: "HDRoute",
+  aka: ["HDR"],
   description: "HDRoute - 高清影视资源站点",
   tags: ["影视", "综合"],
   timezoneOffset: "+0800",

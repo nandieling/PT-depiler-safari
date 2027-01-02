@@ -25,6 +25,7 @@ const categoryMap: Record<number, string> = {
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "en-US",
   id: "seedpool",
   name: "seedpool",
   aka: ["SP"],
@@ -41,8 +42,6 @@ export const siteMetadata: ISiteMetadata = {
     ...SchemaMetadata.userInfo,
     selectors: {
       ...SchemaMetadata.userInfo.selectors!,
-      bonus: { text: "N/A" },
-      bonusPerHour: { text: "N/A" },
       seeding: {
         selector: ["li.ratio-bar__uploaded a:has( > i.fa-arrow-up) + a"],
         filters: [{ name: "parseNumber" }],

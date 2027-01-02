@@ -1,4 +1,3 @@
-import Sizzle from "sizzle";
 import BittorrentSite from "../schemas/AbstractBittorrentSite.ts";
 import Gazelle, { SchemaMetadata } from "../schemas/Gazelle.ts";
 import { type ISearchInput, type ISiteMetadata, type ITorrent } from "../types";
@@ -56,6 +55,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "fr-FR",
+
   id: "hdf",
   name: "HD-Forever",
   aka: ["HD-F", "HDF"],
@@ -307,16 +308,18 @@ export const siteMetadata: ISiteMetadata = {
     {
       id: 2,
       name: "Member",
-      interval: "P1W",
-      uploaded: "55GB",
+      interval: "P14D",
+      uploaded: "500GB",
+      ratio: 1,
       privilege:
         "Can upload, send requests, create bookmarks, edit wiki pages, download multiple torrents at once, and reset own password/authkey.",
     },
     {
       id: 3,
       name: "Elite",
-      uploaded: "1TiB",
-      ratio: 1,
+      interval: "P2M",
+      uploaded: "1TB",
+      ratio: 1.5,
       privilege:
         "Can access torrents notification system, create collections and a personal collection, create polls in forums, view snatch torrent lists, add own torrents to recommendations, display tag aliases, change password, and add artists to any group.",
     },

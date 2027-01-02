@@ -5,8 +5,8 @@ import type {
   IUserInfo,
   TSiteHost,
   TSiteID as TSiteKey,
+  TSelectSearchCategoryValue,
 } from "@ptd/site";
-import type { TSelectSearchCategoryValue } from "@ptd/site";
 import type { CAddTorrentOptions, DownloaderBaseConfig } from "@ptd/downloader";
 import type { IMediaServerBaseConfig } from "@ptd/mediaServer";
 import type { IBackupConfig, IBackupRetention } from "@ptd/backupServer";
@@ -40,6 +40,11 @@ export interface ISearchSnapshotMetadata {
   name: string; // [搜索方案] 搜索词 (搜索时间)
   createdAt: number;
   recordCount: number; // 记录数
+  /**
+   * 保存快照时结果页的筛选词（已去掉 `site:` 关键字，见 sanitizeSearchFilter），空串表示该快照不使用筛选词。
+   * 该字段随版本新增，旧快照没有它：此时打开快照不改变当前筛选词，由 lastSearchFilter 兜底（ #1480 ）
+   */
+  filter?: string;
 }
 
 export interface IStoredUserInfo extends IUserInfo {}
@@ -70,6 +75,7 @@ export type TMediaServerKey = string;
 export interface IMediaServerMetadata extends IMediaServerBaseConfig {
   id: TMediaServerKey;
   enabled: boolean;
+  sortIndex?: number; // 排序索引，默认值取 100（数值越大越靠前，与站点 / 下载器的优先级同口径）
   [key: string]: any; // 其他配置项
 }
 
@@ -124,7 +130,8 @@ export interface IMetadataPiniaStorageSchema {
   // 默认下载器配置
   defaultDownloader: IDefaultDownloaderConfig;
 
-  // 上一次搜索时在结果页面的筛选词，需要启用 configStore.searchEntity.saveLastFilter
+  // 上一次搜索时在结果页面的筛选词，需要启用 configStore.searchEntity.saveLastFilter；
+  // 只记录用户主动设置的筛选词（手动输入、高级筛选生成），从地址栏 filters / 搜索快照恢复的值不会写入
   lastSearchFilter?: string;
 
   /**

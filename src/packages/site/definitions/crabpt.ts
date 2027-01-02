@@ -15,6 +15,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "crabpt",
   name: "CrabPt",
   tags: ["影视", "音乐"],
@@ -170,7 +172,7 @@ export const siteMetadata: ISiteMetadata = {
   userInfo: {
     ...SchemaMetadata.userInfo,
     selectors: {
-      ...SchemaMetadata.userInfo?.selectors!,
+      ...SchemaMetadata.userInfo!.selectors!,
       bonus: createUserBonusSelectorFn(["蟹币值", "魔力值", "Karma Points", "魔力"]),
     },
   },

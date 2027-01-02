@@ -5,6 +5,7 @@ import { type ISiteMetadata } from "../types";
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "therarbg",
   name: "TheRARBG",
   aka: ["RARBG"],
@@ -94,7 +95,8 @@ export const siteMetadata: ISiteMetadata = {
               .replace(/[/\\?#%\s]+/g, "-")}/`,
         ],
       },
-      link: { selector: "h", filters: [(hash: string) => `magnet:?xt=urn:btih:${hash}`] },
+      link: { selector: "h", filters: [{ name: "infoHashToMagnet" }] },
+      infoHash: { selector: "h" },
       time: { selector: "a" },
       size: { selector: "s" },
       seeders: { selector: "se" },

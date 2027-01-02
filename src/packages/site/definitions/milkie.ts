@@ -18,6 +18,7 @@ const categoryMap: Record<number, string> = {
 export const siteMetadata: ISiteMetadata = {
   id: "milkie",
   version: 1,
+  lang: "en-US",
   name: "Milkie",
   aka: ["ME", "奶昔"],
   description: "Milkie.cc (ME) is Private Torrent Tracker for 0DAY / GENERAL",
@@ -134,7 +135,7 @@ export default class Milkie extends PrivateSite {
 
     // 在请求的 headers 中添加 存取令牌
     axiosConfig.headers = {
-      ...(axiosConfig.headers ?? {}),
+      ...axiosConfig.headers,
       "x-milkie-auth": this.userConfig.inputSetting!.token ?? "",
     };
 

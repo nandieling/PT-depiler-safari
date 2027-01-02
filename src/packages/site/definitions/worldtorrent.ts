@@ -5,6 +5,7 @@ import { type ISiteMetadata } from "../types";
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "fr-FR",
   id: "worldtorrent",
   name: "World-torrent",
   aka: ["Worldivx", "Darkfox", "Vidlox", "Wikibox", "Sharkibox", "Workino", "Oxtorrent", "Torrent911"],
@@ -13,33 +14,29 @@ export const siteMetadata: ISiteMetadata = {
   tags: ["影视", "综合"],
 
   type: "public",
+  // 2026-12-26 实测（GET 各域 /derniers，均返回 200、60 条 /detail/ 行）：
+  // darkfox.rocks / vidlox.rocks / wikibox.rocks / sharkibox.mom / worldivx.mom /
+  // workino.mom / oxtorrent.rocks / torrent911.mom
+  // 注：Jackett 当前写 www.wikibox.mom，但该域 /derniers 会 301 到首页 wikibox.rocks；
+  // 这里直接使用实际可用的 canonical 域名。
   urls: [
-    "https://ww2-darkfox.officiel.cc/",
-    "https://ww2-vidlox.officiel.cc/",
-    "https://ww2-worldivx.officiel.cc/",
-    "https://ww2-wikibox.officiel.cc/",
-    "https://ww2-sharkibox.officiel.cc/",
-    "https://ww2-workino.officiel.cc/",
-    "https://ww1-oxtorrent.officiel.cc/",
-    "https://ww2-torrent911.officiel.cc/",
+    "https://darkfox.rocks/",
+    "https://vidlox.rocks/",
+    "https://wikibox.rocks/",
+    "https://www.sharkibox.mom/",
+    "https://www.worldivx.mom/",
+    "https://www.workino.mom/",
+    "https://oxtorrent.rocks/",
+    "https://www.torrent911.mom/",
   ],
 
-  // 2026-10-17 / 10-20 两批 Jackett 更新：darkfox / vidlox / wikibox / sharkibox / worldivx /
-  // workino / torrent911 均迁到 ww2-*.officiel.cc；oxtorrent 仍为 ww1-oxtorrent.officiel.cc。
-  // 旧域名（4 个 ww1-*.officiel.cc 与 3 个 .run）按域名迁移规则留在 legacyUrls。
+  // 上一轮 urls 中已不在当前 urls 的域名予以保留，便于识别旧配置；更早历史批次不保留
   legacyUrls: [
-    "https://ww1.darkfox.run/",
-    "https://ww1.vidlox.run/",
-    "https://ww1.wikibox.run/",
-    "https://ww1.sharkibox.run/",
-    "https://ww1.oxtorrent.run/",
-    "https://ww1-darkfox.officiel.cc/",
-    "https://ww1-vidlox.officiel.cc/",
-    "https://ww1.worldivx.run/",
-    "https://ww1-wikibox.officiel.cc/",
-    "https://ww1-sharkibox.officiel.cc/",
-    "https://ww1.workino.run/",
-    "https://ww1.torrent911.run/",
+    "https://www.darkfox8.cc/",
+    "https://www.wikibox.mom/",
+    "https://www.vidlox.mom/",
+    "https://www.oxtorrent8.cc/",
+    "https://www.sharkibox.ws/",
   ],
 
   search: {

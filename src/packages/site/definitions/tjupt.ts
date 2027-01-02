@@ -43,16 +43,30 @@ export const selectorSearchStatus: IElementQuery = {
   ],
 };
 
+const baseUserDetailsFields =
+  SchemaMetadata.userInfo.process!.find((item) => item.requestConfig.url === "/userdetails.php")?.fields ?? [];
+
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "tjupt",
   name: "北洋园PT",
-  aka: ["北洋园"],
+  aka: ["北洋园", "TP"],
   schema: "NexusPHP",
   type: "private",
   urls: ["uggcf://gwhcg.bet/", "uggcf://jjj.gwhcg.bet/"],
+
+  /**
+   * announce 走 `tracker-public` 子域（rot13 见下值，与站点页相同）。该子域的父域正是站点页域名，
+   * 现有「父域逐级回溯」已能从它认出本站点；这里仍按 #1734 显式登记 announce 域，避免日后
+   * 站点页域名调整后反查失效。
+   * 2026-11-20 实测：announce.php 返回 200 与 bencode（`d14:failure reason18:丢失关键信息e`）。
+   */
+  trackerUrls: ["uggcf://genpxre-choyvp.gwhcg.bet/"],
+
   description:
     "TJUPT是天津市首个、全国前列的校园Private Tracker，建立于2010年，" +
     "由天津大学信网协会和天外天共同开发的，旨在为大家建立一个更好的资源共享环境，提高资源水准。",
@@ -176,8 +190,13 @@ export const siteMetadata: ISiteMetadata = {
         filters: [{ name: "parseNumber" }],
       },
     },
+    // v2 首页 /index.php 会跳转到 /v2/ SPA；经典 /userdetails.php 不带 id 即返回当前登录用户的资料页，
+    // 可一次取到 id 与其余字段，无需再请求首页或依赖缓存的 id。
     process: [
-      ...SchemaMetadata.userInfo.process!.filter((item) => item.requestConfig.url !== "/mybonus.php"),
+      {
+        requestConfig: { url: "/userdetails.php", responseType: "document" },
+        fields: ["id", ...baseUserDetailsFields],
+      },
       {
         requestConfig: { url: "/bonus.php", params: { show: "description" }, responseType: "document" },
         fields: ["bonusPerHour"],
@@ -190,7 +209,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 1,
       name: "无名小辈",
       nameAka: ["User"],
-      privilege: `新用户的默认级别。`,
+      privilege: "初始等级，欢迎来到北洋园PT；发布/下载种子；求种区求种；查看种子NFO。",
     },
     {
       id: 2,
@@ -199,7 +218,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P4W",
       snatches: 20,
       seedingTime: "P30D",
-      uploaded: "50GB",
+      uploaded: "50GiB",
       hnrUnsatisfied: 0, // tjupt 的 H&R 机制为100分满分制，100分即 hnrUnsatisfied = 0
       bonus: 10000, // 实际是升级花费的魔力值
       privilege: "查看用户列表；请求续种；查看其他用户种子历史（隐私等级不为高时）；删除自己上传的字幕。",
@@ -211,7 +230,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P8W",
       snatches: 60,
       seedingTime: "P120D",
-      uploaded: "200GB",
+      uploaded: "200GiB",
       hnrUnsatisfied: 0,
       bonus: 30000,
       privilege: "封存账号后不会被删除。",
@@ -223,7 +242,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P16W",
       snatches: 150,
       seedingTime: "P450D",
-      uploaded: "800GB",
+      uploaded: "800GiB",
       uploads: 1,
       hnrUnsatisfied: 0,
       bonus: 80000,
@@ -236,7 +255,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P28W",
       snatches: 300,
       seedingTime: "P1500D",
-      uploaded: "2000GB",
+      uploaded: "2000GiB",
       uploads: 5,
       hnrUnsatisfied: 0,
       bonus: 150000,
@@ -249,7 +268,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P48W",
       snatches: 600,
       seedingTime: "P4200D",
-      uploaded: "5000GB",
+      uploaded: "5000GiB",
       uploads: 10,
       hnrUnsatisfied: 0,
       bonus: 300000,
@@ -263,7 +282,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P72W",
       snatches: 1000,
       seedingTime: "P28000D",
-      uploaded: "10000GB",
+      uploaded: "10000GiB",
       uploads: 15,
       hnrUnsatisfied: 0,
       bonus: 400000,
@@ -277,7 +296,7 @@ export const siteMetadata: ISiteMetadata = {
       interval: "P100W",
       snatches: 1800,
       seedingTime: "P90000D",
-      uploaded: "20000GB",
+      uploaded: "20000GiB",
       uploads: 30,
       hnrUnsatisfied: 0,
       bonus: 600000,
@@ -292,7 +311,7 @@ export const siteMetadata: ISiteMetadata = {
       snatches: 3000,
       seedingTime: "P300000D",
       uploads: 50,
-      uploaded: "50000GB",
+      uploaded: "50000GiB",
       hnrUnsatisfied: 0,
       bonus: 1000000,
       isKept: true,
@@ -301,48 +320,61 @@ export const siteMetadata: ISiteMetadata = {
     {
       id: 100,
       name: "西域来客",
+      nameAka: ["VIP"],
       groupType: "vip",
-      privilege: "免除自动降级，不记录下载量，免除HnR考核。",
+      privilege: "对本站有特殊贡献的用户（如捐赠、美工等）、友站合作账号等；免除自动降级；不记录下载量；免除HnR考核。",
     },
     {
       id: 200,
       name: "扫地僧",
+      nameAka: ["Retiree"],
       groupType: "manager",
-      privilege: "退休的管理组成员。",
+      privilege: "退休的管理组成员，具体规则请见管理组成员退休待遇。",
     },
     {
       id: 201,
       name: "龙门镖局",
+      nameAka: ["Uploader"],
       groupType: "manager",
-      privilege: "查看匿名用户的真实身份；每月魔力值奖励和邀请码奖励（根据发种情况浮动）",
+      privilege:
+        "由管理组审核后手动提升；发布员、TJUPT官方小组成员及其他驻站小组发布者，站点资源发布的主力军，为站点带来优质资源，并完成每月的考核任务；" +
+        "查看匿名用户的真实身份；每月魔力值奖励和邀请码奖励（根据发种情况浮动）。",
     },
     {
       id: 202,
       name: "六扇门",
+      nameAka: ["Moderator"],
       groupType: "manager",
       privilege:
+        "由管理组审核后手动提升；种子管理，负责各自大类的种子审核、发布及规则制定、修改，参与管理组会议和站点事务决策；" +
         "查看管理组信箱、举报信箱；编辑种子信息，删除种子，设置置顶和种子优惠，管理候选和字幕区；" +
-        "编辑、删除论坛帖子/种子评论；查看用户基础信息；拥有无限量邀请权限；每周魔力值奖励",
+        "编辑、删除论坛帖子/种子评论；查看用户基础信息；拥有无限量邀请权限；每周魔力值奖励。",
     },
     {
       id: 203,
       name: "中枢六部",
+      nameAka: ["Administrator"],
       groupType: "manager",
       privilege:
+        "由管理组内部任命，请通过管理组内部申请；站点综合管理，负责站点日常事务统筹安排；" +
         "管理用户账号信息；发送全员消息、设置全局优惠、设置IP地址封禁及其它敏感操作；" +
-        "修改站点友链、论坛板块、种子板块、规则、常见问题、公告等站点信息；发放魔力值、批量邀请用户",
+        "修改站点友链、论坛板块、种子板块、规则、常见问题、公告等站点信息；发放魔力值、批量邀请用户。",
     },
     {
       id: 204,
       name: "锦衣卫",
+      nameAka: ["SysOp"],
       groupType: "manager",
-      privilege: "修改站点设定；管理站点代码、服务器等",
+      privilege: "由管理组审核后手动提升；程序员，负责站点功能开发/维护；修改站点设定；管理站点代码、服务器等。",
     },
     {
       id: 205,
       name: "九五之尊",
+      nameAka: ["Staff Leader"],
       groupType: "manager",
-      privilege: "管理捐赠；管理管理组任命；其他未被提及的权限...",
+      privilege:
+        "由管理组内部任命，请通过管理组内部申请；总管理员，统筹管理站点事务，拥有站点全部操作权限；" +
+        "管理捐赠；管理管理组任命；其他未被提及的权限...",
     },
   ],
 };

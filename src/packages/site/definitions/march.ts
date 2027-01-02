@@ -8,9 +8,10 @@ import { SchemaMetadata } from "../schemas/NexusPHP";
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "zh-CN",
   id: "march",
   name: "March-Media",
-  aka: ["三月传媒"],
+  aka: ["三月传媒", "Duckboobee.org"],
   description: "分享所爱，开放交流", // 站点说明
   tags: ["WEB", "综合"],
   timezoneOffset: "+0800",

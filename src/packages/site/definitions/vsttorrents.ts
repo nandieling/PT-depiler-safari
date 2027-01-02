@@ -8,14 +8,18 @@ const slugFromUrl = (q: string) => q.replace(/\/+$/, "").split("/").pop() ?? "";
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "vsttorrents",
   name: "VST Torrentz",
   description: "VST Torrentz is a Public site for AUDIO apps, plugins and samples",
   tags: ["Audio", "Software"],
 
   type: "public",
-  urls: ["https://vsttorrentz.net/"],
-  legacyUrls: ["https://vsttorrents.net/", "https://looptorrent.net/"],
+  // 2026-12-11 复核：vsttorrentz.net 已变成停放页（「The domain is hosted by a hosting company … SIA Podaon」），
+  // 而 looptorrent.net 实测 200、列表结构未变（12 条 article / .entry-title）、最新文章 2026-12-10，
+  // 且页脚 Telegram 仍是 t.me/vsttorrentznet —— 判定为同一站的主域轮换，不是新站。
+  urls: ["https://looptorrent.net/"],
+  legacyUrls: ["https://vsttorrentz.net/", "https://vsttorrents.net/"],
 
   search: {
     // Jackett inputs: s={{ .Keywords }}，站点是 WordPress 首页搜索

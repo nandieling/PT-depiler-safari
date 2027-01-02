@@ -5,19 +5,21 @@
  * @PTMDefinitions https://github.com/JustLookAtNow/pt_mate/blob/master/assets/sites/btschool.json
  */
 import { ETorrentStatus, type ISiteMetadata } from "../types";
-import { parseSizeString, rot13 } from "../utils";
+import { parseSizeString } from "../utils";
 import { CategoryInclbookmarked, CategoryIncldead, CategorySpstate, SchemaMetadata } from "../schemas/NexusPHP.ts";
 
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "btschool",
   name: "BTSCHOOL",
   description: "汇聚每一个人的影响力",
   tags: ["影视", "综合", "学习"],
   timezoneOffset: "+0800",
-  aka: ["学校"],
+  aka: ["学校", "BTS"],
   collaborator: ["hui-shao"],
 
   type: "private",
@@ -112,15 +114,13 @@ export const siteMetadata: ISiteMetadata = {
         },
       },
     },
-    process: [
-      ...SchemaMetadata.userInfo.process!.map((item) => ({
-        ...item,
-        requestConfig: {
-          ...item.requestConfig,
-          params: { ...(item.requestConfig?.params || {}), _: Date.now() }, // 请求中增加一个 _ 参数，有助于通过 CF
-        },
-      })),
-    ],
+    process: SchemaMetadata.userInfo.process!.map((item) => ({
+      ...item,
+      requestConfig: {
+        ...item.requestConfig,
+        params: { ...item.requestConfig?.params, _: Date.now() }, // 请求中增加一个 _ 参数，有助于通过 CF
+      },
+    })),
   },
 
   levelRequirements: [

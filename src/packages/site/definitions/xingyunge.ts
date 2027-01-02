@@ -10,6 +10,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "xingyunge",
   name: "星陨阁",
   description: "三十年河东，三十年河西！莫欺少年穷！",
@@ -54,6 +56,25 @@ export const siteMetadata: ISiteMetadata = {
       cross: false,
     },
   ],
+
+  userInfo: {
+    ...SchemaMetadata.userInfo,
+    selectors: {
+      ...SchemaMetadata.userInfo.selectors!,
+      levelName: {
+        selector: [
+          // 站点等级已改为徽章结构：<span class="rank-badge" title="User"><span class="rank-label User_Name">USER</span><img class="rank-animation" /></span>
+          "td.rowhead:contains('等级') + td .rank-badge[title]",
+          "td.rowhead:contains('等級') + td .rank-badge[title]",
+          "td.rowhead:contains('Class') + td .rank-badge[title]",
+          "td.rowhead:contains('等级') + td > img",
+          "td.rowhead:contains('等級')  + td > img",
+          "td.rowhead:contains('Class')  + td > img",
+        ],
+        attr: "title",
+      },
+    },
+  },
 
   levelRequirements: [
     {

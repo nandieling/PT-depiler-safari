@@ -8,6 +8,7 @@ import { EResultParseStatus, ETorrentStatus, type ISiteMetadata, type IUserInfo 
 export const siteMetadata: ISiteMetadata = {
   id: "skyeysnow",
   version: 1,
+  lang: "zh-CN",
   name: "SkyeySnow",
   aka: ["天雪"],
   description: "这是一个高清动漫的完全非盈利论坛，高清动漫是一个很小的圈子 论坛方向为DVD/BDRip和BDMV&BDMV用字幕相关。",
@@ -340,7 +341,7 @@ export default class Skyeysnow extends PrivateSite {
           seedAndUploadsStatus.seedingSize += thisPageTorrents.reduce((acc, torrent) => {
             return acc + (torrent.size ?? 0);
           }, 0);
-        } catch (e) {
+        } catch {
           break; // 这里常见的报错为 NoTorrentsError， 这种情况可以直接跳出循环
         }
       }

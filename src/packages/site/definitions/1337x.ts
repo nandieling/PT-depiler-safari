@@ -81,6 +81,7 @@ const categoryMap: Record<number, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "1337x",
   name: "1337x",
   tags: ["综合", "影视", "游戏", "音乐", "成人"],
@@ -159,7 +160,15 @@ export const siteMetadata: ISiteMetadata = {
     },
     skipNonLatinCharacters: true,
     requestConfigTransformer: ({ keywords, requestConfig }) => {
-      if (!keywords) {
+      // 站点对含 "blood" 的查询直接返回 "Bad search request."（连 bloody 一起命中），
+      // 因此先把该词从关键词里剔除、再压掉多余空格；剔空后按无关键词处理（走 /trending）。
+      // 依据：Jackett 6e3b3c4f（https://github.com/Jackett/Jackett/commit/6e3b3c4f）
+      const sanitizedKeywords = (keywords ?? "")
+        .replace(/bloody?/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!sanitizedKeywords) {
         requestConfig!.url = "/trending";
       } else {
         delete requestConfig!.params.q;
@@ -186,7 +195,7 @@ export const siteMetadata: ISiteMetadata = {
 
         requestConfig!.url = urlJoin(
           searchPath,
-          keywords || "",
+          sanitizedKeywords,
           String(category || ""),
           String(sort || ""),
           String(sort ? order || "desc" : ""),

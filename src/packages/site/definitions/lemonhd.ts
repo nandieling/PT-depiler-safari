@@ -8,10 +8,11 @@ import type { ISiteMetadata } from "../types";
 export const siteMetadata: ISiteMetadata = {
   //...SchemaMetadata,
   version: 1,
+  lang: "zh-CN",
 
   id: "lemonhd",
   name: "LemonHD",
-  aka: ["柠檬不酸"],
+  aka: ["柠檬不酸", "LHD", "LeagueHD"],
   description: "柠檬不酸",
   tags: ["综合"],
   timezoneOffset: "+0800",

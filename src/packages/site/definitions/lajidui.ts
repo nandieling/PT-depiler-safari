@@ -10,9 +10,11 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "lajidui",
   name: "lajidui",
-  aka: ["垃圾堆"],
+  aka: ["垃圾堆", "LJD"],
   description: "极致文件共享体验",
   tags: ["综合", "影视综艺", "游戏软件", "电子书"],
 

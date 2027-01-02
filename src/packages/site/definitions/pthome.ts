@@ -10,9 +10,11 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "zh-CN",
+
   id: "pthome",
   name: "PTHome",
-  aka: ["PT之家", "铂金家"],
+  aka: ["PT之家", "铂金家", "PTH"],
   description: "分享至美 高清之家",
   tags: ["影视", "综合"],
   collaborator: ["waldens", "zxb0303"],

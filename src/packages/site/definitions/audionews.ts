@@ -199,6 +199,7 @@ const categoryMap: Record<number, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 2,
+  lang: "en-US",
   id: "audionews",
   name: "AudioNews",
   aka: ["AN"],
@@ -330,8 +331,6 @@ export const siteMetadata: ISiteMetadata = {
             ],
           },
           // seedingSize: { text: "N/A" },
-          bonus: { text: "N/A" },
-          bonusPerHour: { text: "N/A" },
         },
       },
     ],

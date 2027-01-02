@@ -75,6 +75,7 @@ interface IHDBitsApiResponse<T = any> {
 export const siteMetadata: ISiteMetadata = {
   id: "hdbits",
   version: 1,
+  lang: "en-US",
   name: "HDBits",
   aka: ["HDB"],
   description: "HDBits is a Private site for the HighDefinition Bittorrent Community",
@@ -179,8 +180,8 @@ export const siteMetadata: ISiteMetadata = {
         switchFilters: {
           h1: [
             (title: string) => {
-              // ^(.+?)   .+$
-              let titleMatch = title.match(/^(.+?) +.+$/);
+              // ^(.+?)\u00A0\u00A0\u00A0.+$
+              let titleMatch = title.match(/^(.+?)\u00A0+.+$/);
               if (titleMatch && titleMatch.length >= 2) {
                 return titleMatch[1].trim();
               }
@@ -298,7 +299,6 @@ export const siteMetadata: ISiteMetadata = {
     {
       id: 2,
       name: "1080p",
-      interval: "P4W",
       downloaded: "500GB",
       ratio: 1.4,
       privilege: "As 1080i",
@@ -306,7 +306,6 @@ export const siteMetadata: ISiteMetadata = {
     {
       id: 3,
       name: "UHD",
-      interval: "P4W",
       downloaded: "500GB",
       ratio: 2.5,
       privilege: "As 1080i",
@@ -348,7 +347,7 @@ export default class HDBits extends PrivateSite {
   protected parseTorrentRowForLink(
     torrent: Partial<ITorrent>,
     row: IHDBitsRawTorrent,
-    searchConfig: ISearchInput,
+    _searchConfig: ISearchInput,
   ): Partial<ITorrent> {
     torrent.link = `/download.php/${row.filename}?id=${row.id}&passkey=${this.userConfig.inputSetting!.passkey}`;
     return torrent;

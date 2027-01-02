@@ -21,10 +21,16 @@ const runtimeStore = useRuntimeStore();
 const metadataStore = useMetadataStore();
 
 function getSearchSolution(planKey: string, entryName: string) {
-  return metadataStore.solutions[planKey]?.solutions.find((x) => x.id === entryName)!;
+  const solutions = metadataStore.solutions[planKey]?.solutions ?? [];
+  return solutions.find((x) => x.id === entryName)!;
 }
 
 const statusFilterRef = ref<EResultParseStatus[]>([]);
+
+// costTime 以毫秒存储，展示时换算为秒并统一保留 1~2 位小数（如 3.5s / 12.34s）
+function formatCostTime(costTime?: number) {
+  return ((costTime ?? 0) / 1000).toFixed(2).replace(/0$/, "");
+}
 
 const statusColorMap: Record<EResultParseStatus, string> = {
   [EResultParseStatus.success]: "green",
@@ -129,7 +135,7 @@ const filteredSearchPlan = computed(() => {
                     {{
                       t("SearchEntity.SearchStatusDialog.successMsg", [
                         searchPlan.count,
-                        (searchPlan.costTime ?? 0) / 1000,
+                        formatCostTime(searchPlan.costTime),
                       ])
                     }}
                   </span>

@@ -32,6 +32,8 @@ export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "en-US",
+
   id: "exoticaz",
   name: "ExoticaZ",
   aka: ["Exo", "YourExotic"],
@@ -54,7 +56,7 @@ export const siteMetadata: ISiteMetadata = {
       notes: "请选中成人以开启搜索",
       options: [{ name: "成人", value: "adult" }],
       cross: false,
-      generateRequestConfig: (selectedCategories) => {
+      generateRequestConfig: (_selectedCategories) => {
         return { params: {} } as IAdvancedSearchRequestConfig;
       },
     },

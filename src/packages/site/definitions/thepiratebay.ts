@@ -6,6 +6,7 @@ import { type ISearchInput, type ISiteMetadata, type ITorrent } from "../types";
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "thepiratebay",
   name: "The Pirate Bay",
   aka: ["TPB", "海盗湾"],
@@ -69,8 +70,9 @@ export const siteMetadata: ISiteMetadata = {
       },
       link: {
         selector: "info_hash",
-        filters: [(hash: string) => `magnet:?xt=urn:btih:${hash}`],
+        filters: [{ name: "infoHashToMagnet" }],
       },
+      infoHash: { selector: "info_hash" },
       time: { selector: "added", filters: [{ name: "parseNumber" }] },
       size: { selector: "size", filters: [{ name: "parseNumber" }] },
       seeders: { selector: "seeders", filters: [{ name: "parseNumber" }] },

@@ -86,6 +86,7 @@ interface IUploadsResponse {
 export const siteMetadata: ISiteMetadata = {
   id: "torrentleech",
   version: 1,
+  lang: "en-US",
   name: "TorrentLeech",
   aka: ["TL"],
   description: "TorrentLeech (TL) is a Private Torrent Tracker for 0DAY / GENERAL. not here _ not scene",
@@ -129,7 +130,7 @@ export const siteMetadata: ISiteMetadata = {
       imdb: { enabled: true },
     },
 
-    requestConfigTransformer: ({ keywords, searchEntry, requestConfig }) => {
+    requestConfigTransformer: ({ keywords, requestConfig }) => {
       const baseUrl = requestConfig!.url || "";
       if (keywords) {
         delete requestConfig!.params?.keywords; // 移除 AbstractBittorrentSite 自动添加的 keywords 参数
@@ -513,7 +514,7 @@ export default class TorrentLeech extends PrivateSite {
           return typeof srcValue === "undefined" ? objValue : srcValue;
         }) as IUserInfo;
       }
-    } catch (error) {
+    } catch {
       // 静默处理错误，不影响主要功能
     }
 

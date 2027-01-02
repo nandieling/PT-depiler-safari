@@ -3,7 +3,7 @@
  */
 import type { ISiteMetadata } from "../types.ts";
 import { set } from "es-toolkit/compat";
-import { buildCategoryOptionsFromDict } from "../utils.ts";
+import { buildCategoryOptionsFromDict, parseSizeString } from "../utils.ts";
 import type { TQueryFilter } from "../utils.ts";
 
 const categoryMap: Record<number, string> = {
@@ -53,6 +53,7 @@ const timeFilterWithoutDay = { name: "parseTime", args: ["MMMM dd, yyyy,\u00A0HH
 
 export const siteMetadata: ISiteMetadata = {
   version: 1,
+  lang: "en-US",
   id: "hdspace",
   name: "HD-Space",
   aka: ["HD-S"],
@@ -110,7 +111,14 @@ export const siteMetadata: ISiteMetadata = {
       },
     },
     selectors: {
-      rows: { selector: "table.lista[width='100%'] > tbody > style ~ tr" },
+      // 2026-12-17 Jackett 更新（https://github.com/Jackett/Jackett/commit/b146ae54c65ca48671609ffec2c5638e2712a60a ）：
+      // 列表页改版为 `table.tl-list`（旧版是 `table.lista[width="100%"] > tbody > style ~ tr`，已是旧模板）。
+      // 同日再更新（https://github.com/Jackett/Jackett/commit/d4b96fa1a7c99a7626867b27acefdb1e2d8beb96 ）：
+      // 行选择器加 `:not(:first-child)` 跳过表头行；字段改按 `td.tl-date` / `td.tl-size` / `td.tl-s` /
+      // `td.tl-l` / `td.tl-dim` / `td.tl-name span` 一套 class 取值，不再依赖列序号。
+      rows: {
+        selector: "table.tl-list > tbody > tr:not(:first-child), table.lista.tl-list > tbody > tr:not(:first-child)",
+      },
       category: {
         selector: "td a[href^='index.php?page=torrents&category=']",
         attr: "href",
@@ -119,20 +127,24 @@ export const siteMetadata: ISiteMetadata = {
       title: { selector: "td a[href^='index.php?page=torrent-details']" },
       url: { selector: "td a[href^='index.php?page=torrent-details']", attr: "href" },
       link: { selector: "a[href^='download.php?id=']", attr: "href" },
+      // 改版后第 5 列是 `16/12/2026<br>09:39`（单一格式，站点时间 GMT，见 timezoneOffset "+0000"）。
+      // 这里把它归一成 yyyy-MM-dd HH:mm:ss 交给基类按 timezoneOffset 换算。
       time: {
-        selector: ["td:nth-child(5):contains('day')", "td:nth-child(5):not(:contains('day'))"],
-        switchFilters: {
-          "td:nth-child(5):contains('day')": [timeFilterWithDay],
-          "td:nth-child(5):not(:contains('day'))": [timeFilterWithoutDay],
-        },
+        selector: "td.tl-date",
+        filters: [
+          (raw: string): string | undefined => {
+            const m = /(\d{2})\/(\d{2})\/(\d{4})\s*(\d{2}):(\d{2})/.exec(String(raw ?? ""));
+            return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}:00` : undefined;
+          },
+        ],
       },
-      size: { selector: "td:nth-child(6)", filters: [{ name: "parseSize" }] },
-      seeders: { selector: "td:nth-child(8)" },
-      leechers: { selector: "td:nth-child(9)" },
-      completed: { selector: "td:nth-child(9)", filters: [statsFilter] },
+      size: { selector: "td.tl-size", filters: [{ name: "parseSize" }] },
+      seeders: { selector: "td.tl-s" },
+      leechers: { selector: "td.tl-l" },
+      completed: { selector: "td.tl-dim", filters: [statsFilter] },
       comments: { selector: "td:nth-child(3)", filters: [statsFilter] },
       subTitle: {
-        selector: "td:nth-child(2) > span",
+        selector: "td.tl-name span",
         elementProcess: (el: HTMLElement) => {
           const cloneEl = el.cloneNode(true) as HTMLElement;
           cloneEl.querySelectorAll("a").forEach((child) => {
@@ -186,33 +198,30 @@ export const siteMetadata: ISiteMetadata = {
         requestConfig: { url: "/index.php", responseType: "document" },
         selectors: {
           id: {
-            selector: "a[href*='index.php?page=usercp']:first",
+            selector: "a.hds-me",
             attr: "href",
             filters: [{ name: "querystring", args: ["uid"] }],
           },
-          name: { selector: "td[align='center'][style='text-align:center;']:contains('Welcome back')>span" },
+          name: { selector: "a.hds-me span" },
           messageCount: {
             selector: ["a[href*='do=pm']"],
             filters: [{ name: "parseNumber" }],
           },
           uploaded: {
-            selector: "td.green:contains('UP')",
+            selector: ".hds-ut-st span:contains('UP:') > b",
             filters: [{ name: "parseSize" }],
           },
           downloaded: {
-            selector: "td.red:contains('DL')",
+            selector: ".hds-ut-st span:contains('DL:') > b",
             filters: [{ name: "parseSize" }],
           },
-          ratio: { selector: "td.yellow:contains('Ratio')", filters: [{ name: "parseNumber" }] },
-          levelName: {
-            selector: "td[align='center'][style='text-align:center;']:contains('Rank')",
-            filters: [{ name: "replace", args: ["Rank: ", ""] }],
-          },
+          ratio: { selector: ".hds-ut-st span:contains('Ratio:') > b", filters: [{ name: "parseNumber" }] },
+          levelName: { selector: ".hds-rank b" },
           bonus: {
-            selector: "td.green:contains('Bonus')",
-            filters: [{ name: "replace", args: ["Bonus: ", ""] }, { name: "parseNumber" }],
+            selector: ".hds-ut-st a[href*='module=seedbonus'] > b",
+            filters: [{ name: "parseNumber" }],
           },
-          seeding: { selector: "img[src='images/actseed.png'] ~ font[color='green']" },
+          seeding: { selector: 'span.hds-pill-up[title="Seeding"]', filters: [{ name: "parseNumber" }] },
         },
       },
       {
@@ -224,26 +233,34 @@ export const siteMetadata: ISiteMetadata = {
         assertion: { id: "params.uid" },
         selectors: {
           joinTime: {
-            selector: [
-              "td.header:contains('Joined on') + td:not(:contains('day'))",
-              "td.header:contains('Joined on') + td:contains('day')",
-            ],
-            switchFilters: {
-              "td.header:contains('Joined on') + td:not(:contains('day'))": [timeFilterWithoutDay],
-              "td.header:contains('Joined on') + td:contains('day')": [timeFilterWithDay],
-            },
+            selector: "div.ud-line:has(span:contains('Joined on')) > div",
+            filters: [timeFilterWithoutDay],
           },
           lastAccessAt: {
             selector: [
-              "td.header:contains('Last access') + td:contains('day')",
-              "td.header:contains('Last access') + td:not(:contains('day'))",
+              "div.ud-line:has(span:contains('Last access')) > div:contains(' at')",
+              "div.ud-line:has(span:contains('Last access')) > div",
             ],
             switchFilters: {
-              "td.header:contains('Last access') + td:contains('day')": [timeFilterWithDay],
-              "td.header:contains('Last access') + td:not(:contains('day'))": [timeFilterWithoutDay],
+              "div.ud-line:has(span:contains('Last access')) > div:contains(' at')": [timeFilterWithDay],
+              "div.ud-line:has(span:contains('Last access')) > div": [timeFilterWithoutDay],
             },
           },
-          // FIXME 暂未实现 uploads, seedingSize
+          seedingSize: {
+            selector: ":self",
+            elementProcess: (doc: Document) => {
+              for (const box of Array.from(doc.querySelectorAll("div.ud-table"))) {
+                if (box.querySelector(".dn-h2")?.textContent?.trim() !== "Active Torrents") continue;
+                return Array.from(box.querySelectorAll("table tbody > tr"))
+                  .slice(1)
+                  .reduce((total, row) => {
+                    const size = row.querySelector("td:nth-child(2)")?.textContent?.trim();
+                    return total + (size ? parseSizeString(size) : 0);
+                  }, 0);
+              }
+              return 0;
+            },
+          },
         },
       },
       {
@@ -253,7 +270,17 @@ export const siteMetadata: ISiteMetadata = {
           params: { page: "modules", module: "seedbonus" },
         },
         selectors: {
-          bonusPerHour: { selector: "td[valign='top'] > h3", filters: [{ name: "parseNumber" }] },
+          bonusPerHour: {
+            selector: "div:contains('points per hour')",
+            filters: [
+              (query: string) => {
+                const match = String(query ?? "")
+                  .replace(/,/g, "")
+                  .match(/earning\s+([\d.]+)\s+points?\s+per hour/i);
+                return match ? parseFloat(match[1]) : 0;
+              },
+            ],
+          },
         },
       },
     ],

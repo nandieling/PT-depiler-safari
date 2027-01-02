@@ -1,6 +1,6 @@
 import { uniqBy } from "es-toolkit";
-import { getMediaServer } from "@ptd/mediaServer";
-import { normalizedTorrentTagMap, sortTorrentTags, type TPatterns } from "@ptd/site";
+import { getMediaServer, type IMediaServerId } from "@ptd/mediaServer";
+import { normalizeTorrentPromotion, normalizedTorrentTagMap, sortTorrentTags, type TPatterns } from "@ptd/site";
 
 import { onMessage, sendMessage } from "@/messages.ts";
 import type {
@@ -37,6 +37,10 @@ onMessage("getSiteSearchResult", async ({ data: { siteId, keyword = "", searchEn
           item.tags.push({ name: "官方" });
         }
       }
+
+      // 让种子同时具备 factor 与 tag 两种优惠表示（factor 优先；仅 tags 时反推 factor）。
+      // 这里也兜住了不经过 parseWholeTorrentFromRow 的 JSON API schema（如 GazelleJSONAPI 直接构造 ITorrent）。
+      normalizeTorrentPromotion(item);
 
       // 尽可能将 tags 转换预定义的部分，去重并排序
       item.tags = sortTorrentTags(
@@ -91,6 +95,33 @@ onMessage("getMediaServerOverview", async ({ data: { mediaServerId, maxItems } }
   const mediaServerConfig = metadataStore.mediaServers[mediaServerId];
   const mediaServer = await getMediaServer(mediaServerConfig);
   return (await mediaServer.getLibraryOverview({ maxItems })) ?? null;
+});
+
+// 调研 C18：播放类视图（继续观看 / 收藏 / 媒体库）—— 数据按服务器逐个拉，null 表示该服务器不支持
+async function getMediaServerInstance(mediaServerId: IMediaServerId) {
+  const metadataStore = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
+  return await getMediaServer(metadataStore.mediaServers[mediaServerId]);
+}
+
+onMessage("getMediaServerResumeItems", async ({ data: { mediaServerId, limit } }) => {
+  logger({ module: "mediaServer", msg: `getMediaServerResumeItems For mediaServer: ${mediaServerId}` });
+
+  const mediaServer = await getMediaServerInstance(mediaServerId);
+  return (await mediaServer.getResumeItems(limit)) ?? null;
+});
+
+onMessage("getMediaServerFavoriteItems", async ({ data: { mediaServerId, limit } }) => {
+  logger({ module: "mediaServer", msg: `getMediaServerFavoriteItems For mediaServer: ${mediaServerId}` });
+
+  const mediaServer = await getMediaServerInstance(mediaServerId);
+  return (await mediaServer.getFavoriteItems(limit)) ?? null;
+});
+
+onMessage("getMediaServerLibraries", async ({ data: { mediaServerId } }) => {
+  logger({ module: "mediaServer", msg: `getMediaServerLibraries For mediaServer: ${mediaServerId}` });
+
+  const mediaServer = await getMediaServerInstance(mediaServerId);
+  return (await mediaServer.getLibraries()) ?? null;
 });
 
 async function getSnapshotData() {

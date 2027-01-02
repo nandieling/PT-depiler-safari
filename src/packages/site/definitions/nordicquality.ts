@@ -7,8 +7,11 @@ import { SchemaMetadata } from "../schemas/Unit3D.ts";
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
   version: 1,
+  lang: "en-US",
   id: "nordicquality",
   name: "NordicQuality",
+  aka: ["NQ"],
+  description: "NordicQuality is a Nordic Private Torrent Tracker for HD / Movies / TV / General.",
   tags: ["北欧"],
   timezoneOffset: "+0000",
 

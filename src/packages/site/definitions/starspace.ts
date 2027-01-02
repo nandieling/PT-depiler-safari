@@ -1,6 +1,8 @@
-import { ETorrentStatus, type ISiteMetadata } from "../types";
-import { parseSizeString } from "../utils";
+import type { AxiosRequestConfig } from "axios";
 import Sizzle from "sizzle";
+import PrivateSite from "../schemas/AbstractPrivateSite";
+import { ETorrentStatus, type ISiteMetadata, type IUserInfo } from "../types";
+import { parseSizeString } from "../utils";
 
 const levelMap: Record<string, string> = {
   class1: "User",
@@ -18,6 +20,7 @@ const levelMap: Record<string, string> = {
 
 export const siteMetadata: ISiteMetadata = {
   version: 2,
+  lang: "zh-CN",
   id: "starspace",
   name: "星空",
   aka: ["StarSpace", "影"],
@@ -166,6 +169,11 @@ export const siteMetadata: ISiteMetadata = {
             selector: ["td.nowrap:contains('传输') + td tr#tr_item_min > td:nth-child(4)"],
             filters: [{ name: "parseNumber" }],
           },
+          // 等级只看贡献分数，见 /page/help.php「用户贡献等级」
+          contribution: {
+            selector: "span#user_info > a:contains('贡献')",
+            filters: [{ name: "parseNumber" }],
+          },
           bonus: {
             selector: ["td.nowrap:contains('魔力') + td"],
             filters: [{ name: "parseNumber" }],
@@ -191,21 +199,7 @@ export const siteMetadata: ISiteMetadata = {
       },
       {
         requestConfig: { url: "/p_torrent/torrent_user.php", params: { pop: 8 } },
-        selectors: {
-          seedingSize: {
-            text: 0,
-            selector: "table#table_tm > tbody",
-            elementProcess: (element: HTMLElement) => {
-              let seedingSize = 0;
-              const trAnothers = Sizzle("tr[class^='tm_tr']", element);
-              trAnothers.forEach((trAnother) => {
-                const sizeAnother = Sizzle("td:nth-child(4)", trAnother)[0] as HTMLElement | undefined;
-                seedingSize += parseSizeString((sizeAnother?.innerText?.trim() ?? "0") + "B");
-              });
-              return seedingSize;
-            },
-          },
-        },
+        fields: ["seedingSize"], // 见 parseUserInfoForSeedingSize
       },
       {
         requestConfig: { url: "/p_torrent/torrent_user.php", params: { pop: 7 } },
@@ -240,18 +234,21 @@ export const siteMetadata: ISiteMetadata = {
       id: 2,
       name: "Power User",
       nameAka: ["入门"],
+      contribution: 10,
       privilege: "(暂时下调)此等级及以上用户可以购买限时邀请",
     },
     {
       id: 3,
       name: "Elite User",
       nameAka: ["发烧"],
+      contribution: 30,
       privilege: "无",
     },
     {
       id: 4,
       name: "Crazy User",
       nameAka: ["着迷"],
+      contribution: 60,
       isKept: true,
       privilege: "此等级及以上用户不会因为长期不登录被禁用",
     },
@@ -259,6 +256,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 5,
       name: "Insane User",
       nameAka: ["狂热"],
+      contribution: 100,
       isKept: true,
       privilege: "无",
     },
@@ -266,6 +264,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 6,
       name: "Veteran User",
       nameAka: ["资深"],
+      contribution: 300,
       isKept: true,
       privilege: "无",
     },
@@ -273,6 +272,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 7,
       name: "Extreme User",
       nameAka: ["大师"],
+      contribution: 600,
       isKept: true,
       privilege: "无",
     },
@@ -280,6 +280,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 8,
       name: "Ultimate User",
       nameAka: ["宗师"],
+      contribution: 1000,
       isKept: true,
       privilege: "无",
     },
@@ -287,6 +288,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 9,
       name: "Master User",
       nameAka: ["满级"],
+      contribution: 3000,
       isKept: true,
       privilege: "无",
     },
@@ -294,6 +296,7 @@ export const siteMetadata: ISiteMetadata = {
       id: 10,
       name: "Star User",
       nameAka: ["星级"],
+      contribution: 6000,
       isKept: true,
       privilege: "无",
     },
@@ -301,8 +304,34 @@ export const siteMetadata: ISiteMetadata = {
       id: 11,
       name: "God User",
       nameAka: ["神级"],
+      contribution: 10000,
       isKept: true,
       privilege: "无",
     },
   ],
 };
+
+export default class StarSpace extends PrivateSite {
+  // 做种列表每页 50 个且没有总体积，需要逐页累加
+  protected async parseUserInfoForSeedingSize(
+    flushUserInfo: Partial<IUserInfo>,
+    doc: Document,
+    requestConfig: AxiosRequestConfig,
+  ): Promise<Partial<IUserInfo>> {
+    let seedingSize = 0;
+
+    for (let page = 2; ; page++) {
+      Sizzle("table#table_tm > tbody > tr[class^='tm_tr'] > td:nth-child(4)", doc).forEach((td) => {
+        seedingSize += parseSizeString((td.textContent?.trim() || "0") + "B");
+      });
+
+      if (Sizzle(`#table_pager a[href$='&page=${page}']`, doc).length === 0) break;
+      ({ data: doc } = await this.request<Document>({
+        ...requestConfig,
+        params: { ...requestConfig.params, page },
+      }));
+    }
+
+    return { ...flushUserInfo, seedingSize };
+  }
+}

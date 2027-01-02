@@ -2,9 +2,14 @@
  * @JackettDefinitions https://github.com/Jackett/Jackett/blob/master/src/Jackett.Common/Definitions/dreadvault-api.yml
  * @ProwlarrDefinitions https://github.com/Prowlarr/Indexers/blob/master/definitions/v11/dreadvault-api.yml
  */
-import type { AxiosRequestConfig, AxiosResponse } from "axios";
-
-import Unit3D, { CategoryFree, pick, pickAttr, SchemaMetadata } from "../schemas/Unit3D.ts";
+import Unit3D, {
+  CategoryFree,
+  freeleechFactorMap,
+  type IUnit3DRawTorrent,
+  pick,
+  pickAttr,
+  SchemaMetadata,
+} from "../schemas/Unit3D.ts";
 import type { ISearchInput, ISiteMetadata, ITorrent, ITorrentTag } from "../types";
 import { buildCategoryOptionsFromDict } from "../utils.ts";
 
@@ -38,26 +43,21 @@ const categoryMap: Record<number, string> = {
   2: "TV",
   3: "eBook",
   4: "SoundTrack",
+  // 2026-11-29 按 Jackett dreadvault-api.yml（8bffaa03）补：站点新增分类 5
+  5: "Audiobook",
 };
 
-interface IDreadVaultRawTorrent {
-  attributes?: {
-    freeleech?: string;
-    double_upload?: boolean;
-    featured?: boolean;
-    internal?: boolean;
-  };
-  freeleech?: string;
-  double_upload?: boolean;
-  featured?: boolean;
-  internal?: boolean;
-  [key: string]: unknown;
-}
+/**
+ * UNIT3D 的 `freeleech` 字段是「免费比例」（0~100，100 = 全免），下载计费比例 = 1 - free%。
+ * 换算表与种子行的公共字段定义见 `schemas/Unit3D.ts`（freeleechFactorMap / IUnit3DRawTorrent）。
+ */
 
 export const siteMetadata: ISiteMetadata = {
   ...SchemaMetadata,
 
   version: 1,
+  lang: "en-US",
+
   id: "dreadvault",
   name: "DreadVault",
   description: "DreadVault 是一个专注恐怖题材的私有 PT 站，资源涵盖恐怖电影、剧集、电子书与原声带",
@@ -67,8 +67,6 @@ export const siteMetadata: ISiteMetadata = {
   schema: "Unit3D",
 
   urls: ["https://dreadvault.org/"],
-
-  favicon: "./_default_unit3d.ico",
 
   userInputSettingMeta: [
     {
@@ -245,29 +243,13 @@ export const siteMetadata: ISiteMetadata = {
 };
 
 export default class DreadVault extends Unit3D {
-  public override async request<T>(
-    axiosConfig: AxiosRequestConfig,
-    checkLogin: boolean = true,
-  ): Promise<AxiosResponse<T>> {
-    // 仅给 API 请求附带 Bearer Token，避免影响用户信息等 HTML 页面的正常抓取
-    if ((axiosConfig.url ?? "").includes("/api/")) {
-      axiosConfig.headers = {
-        ...(axiosConfig.headers ?? {}),
-        Authorization: `Bearer ${this.userConfig.inputSetting?.token ?? ""}`,
-        Accept: "application/json",
-      };
-    }
-
-    return super.request<T>(axiosConfig, checkLogin);
-  }
-
   /** API 的促销信息是结构化字段，Unit3D 默认的 DOM 选择器在 JSON 下取不到 */
   protected override parseTorrentRowForTags(
     torrent: Partial<ITorrent>,
     row: Element | Document | object,
     searchConfig: ISearchInput,
   ): Partial<ITorrent> {
-    const raw = row as IDreadVaultRawTorrent;
+    const raw = row as IUnit3DRawTorrent;
     const tags: ITorrentTag[] = [];
 
     const featured = pick(raw, "featured", false);
@@ -277,23 +259,17 @@ export default class DreadVault extends Unit3D {
 
     if (featured) {
       // featured（精选）在 Unit3D 中等价于 100% 免费 + 双倍上传
-      tags.push({ name: "Free", color: "blue" });
-      tags.push({ name: "2xUp", color: "lime" });
+      torrent.downloadVolumeFactor = 0;
+      torrent.uploadVolumeFactor = 2;
       tags.push({ name: "精选", color: "deep-purple" });
     } else {
-      if (freeleech === "100%") {
-        tags.push({ name: "Free", color: "blue" });
-      } else if (freeleech === "75%") {
-        tags.push({ name: "75%", color: "lime-darken-3" });
-      } else if (freeleech === "50%") {
-        tags.push({ name: "50%", color: "orange" });
-      } else if (freeleech === "25%") {
-        tags.push({ name: "25%", color: "purple" });
+      const downloadVolumeFactor = freeleechFactorMap[freeleech];
+      if (downloadVolumeFactor !== undefined) {
+        torrent.downloadVolumeFactor = downloadVolumeFactor;
       }
 
-      if (doubleUpload) {
-        tags.push({ name: "2xUp", color: "lime" });
-      }
+      // 与 Jackett 一致：double_upload 是布尔值，false 表示已知的「正常」（1），不是未知
+      torrent.uploadVolumeFactor = doubleUpload ? 2 : 1;
     }
 
     if (internal) {
